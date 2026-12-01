@@ -235,8 +235,11 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       seeds[i] = Math.random();
 
       const plantPalette = type === 0 ? palette : leafPalette;
-      const colorIndex = type === 0 && Math.random() < 0.78
-        ? Math.floor(bed) % palette.length
+      const bedIndex = Math.floor(bed);
+      const bedColor = (bedIndex + (sideSign > 0 ? 4 : 0)) % palette.length;
+      const mixedBed = (bedIndex + (sideSign > 0 ? 1 : 0)) % 3 === 2;
+      const colorIndex = type === 0 && !mixedBed
+        ? bedColor
         : Math.floor(Math.random() * plantPalette.length);
       const col = plantPalette[colorIndex];
 
@@ -374,8 +377,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
             float sn = sin(rot);
             vec2 luv = vec2(uv.x * cs - uv.y * sn, uv.x * sn + uv.y * cs);
             float leafDist = abs(luv.x) * 1.9 + abs(luv.y) * 0.85;
-            alpha = smoothstep(0.95, 0.25, leafDist) * 0.62;
-            col = mix(vColor, vec3(0.65, 0.92, 0.82), vGlow * 0.5);
+            alpha = smoothstep(0.95, 0.25, leafDist) * 0.78;
           } else {
             // Tapered frond with staggered leaflets on either side of the stem.
             float tilt = (vSeed - 0.5) * 1.4;
@@ -390,7 +392,13 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
               * (1.0 - smoothstep(width - 0.08, width + 0.035, across));
             float stem = 1.0 - smoothstep(0.02, 0.08, across);
             float tips = smoothstep(0.0, 0.1, height) * (1.0 - smoothstep(0.92, 1.0, height));
-            alpha = max(leaflets, stem * 0.65) * tips * 0.64;
+            alpha = max(leaflets, stem * 0.65) * tips * 0.78;
+          }
+
+          if (vType > 0.5 && uHover <= 0.45) {
+            // Target 65% of a typical petal's luminance in linear color space.
+            float leafLuminance = dot(col, vec3(0.2126, 0.7152, 0.0722));
+            col *= (0.65 * 0.64) / leafLuminance;
           }
 
           alpha *= vFade * (0.72 + vGlow * 0.65);
@@ -403,6 +411,61 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     const flowers = new THREE.Points(flowerGeo, flowerMat);
     flowers.frustumCulled = false;
     scene.add(flowers);
+
+    const butterflyCanvas = document.createElement('canvas');
+    butterflyCanvas.width = butterflyCanvas.height = 64;
+    const butterflyCtx = butterflyCanvas.getContext('2d');
+    if (butterflyCtx) {
+      butterflyCtx.translate(32, 32);
+      for (const side of [-1, 1]) {
+        butterflyCtx.save();
+        butterflyCtx.scale(side, 1);
+        butterflyCtx.fillStyle = '#f5d1aa';
+        butterflyCtx.beginPath();
+        butterflyCtx.moveTo(1, 5);
+        butterflyCtx.bezierCurveTo(2, -10, 27, -25, 29, -15);
+        butterflyCtx.bezierCurveTo(31, -7, 22, 1, 15, 3);
+        butterflyCtx.bezierCurveTo(25, 9, 17, 20, 9, 15);
+        butterflyCtx.quadraticCurveTo(4, 12, 1, 5);
+        butterflyCtx.fill();
+        butterflyCtx.fillStyle = '#855643';
+        butterflyCtx.beginPath();
+        butterflyCtx.ellipse(20, -10, 3.5, 2.5, -0.6, 0, Math.PI * 2);
+        butterflyCtx.fill();
+        butterflyCtx.restore();
+      }
+      butterflyCtx.strokeStyle = '#fff2d7';
+      butterflyCtx.lineWidth = 2;
+      butterflyCtx.beginPath();
+      butterflyCtx.moveTo(0, 11);
+      butterflyCtx.lineTo(0, -5);
+      butterflyCtx.lineTo(-4, -10);
+      butterflyCtx.moveTo(0, -5);
+      butterflyCtx.lineTo(4, -10);
+      butterflyCtx.stroke();
+    }
+    const butterflyTexture = new THREE.CanvasTexture(butterflyCanvas);
+    butterflyTexture.colorSpace = THREE.SRGBColorSpace;
+    const butterflies = ['#ffe1b9', '#f6bce0', '#d5d4ff'].map((color, index) => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: butterflyTexture,
+        color,
+        transparent: true,
+        depthWrite: false,
+      }));
+      sprite.visible = false;
+      scene.add(sprite);
+      return {
+        sprite,
+        anchor: new THREE.Vector3(),
+        along: new THREE.Vector3(),
+        side: new THREE.Vector3(),
+        phase: 0,
+        start: 0,
+        end: 0,
+        next: 1.5 + index * 3 + Math.random() * 2,
+      };
+    });
 
     // Floating night dust / pollen motes
     const DUST_COUNT = 750;
@@ -611,6 +674,38 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         lookTarget.z,
       );
 
+      for (const butterfly of butterflies) {
+        if (elapsed >= butterfly.next) {
+          const ahead = (pathT + 0.016 + Math.random() * 0.014) % 1;
+          valleyPath.getPointAt(ahead, butterfly.anchor);
+          valleyPath.getTangentAt(ahead, butterfly.along);
+          butterfly.side.crossVectors(butterfly.along, upVec).normalize();
+          const bank = (4.5 + Math.random() * 3) * (Math.random() < 0.5 ? -1 : 1);
+          butterfly.anchor.addScaledVector(butterfly.side, bank);
+          butterfly.anchor.y -= 0.6;
+          butterfly.phase = Math.random() * Math.PI * 2;
+          butterfly.start = elapsed;
+          butterfly.end = elapsed + 4 + Math.random() * 3;
+          butterfly.next = butterfly.end + 3 + Math.random() * 6;
+        }
+
+        const {sprite} = butterfly;
+        sprite.visible = elapsed < butterfly.end && hoverProgress < 0.45;
+        if (!sprite.visible) continue;
+
+        const age = elapsed - butterfly.start;
+        const drift = age * 1.6 + butterfly.phase;
+        sprite.position.copy(butterfly.anchor)
+          .addScaledVector(butterfly.along, Math.sin(drift * 0.6) * 2.7)
+          .addScaledVector(butterfly.side, Math.cos(drift) * 1.6);
+        sprite.position.y += Math.sin(drift * 1.4) * 0.75 + Math.sin(age * 8) * 0.12;
+        const flap = 0.25 + 0.75 * Math.abs(Math.sin(age * 24 + butterfly.phase));
+        sprite.scale.set(0.8 * flap, 0.8, 1);
+        sprite.material.rotation = Math.cos(drift) * 0.35;
+        sprite.material.opacity = Math.min(1, age * 2, (butterfly.end - elapsed) * 2)
+          * (1 - hoverProgress);
+      }
+
       if (vigPass) {
         vigPass.uniforms.uTime.value = elapsed;
         vigPass.uniforms.uSpeed.value = smoothSpeed;
@@ -648,6 +743,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       flowerMat.dispose();
       dustGeo.dispose();
       dustMat.dispose();
+      butterflyTexture.dispose();
+      for (const {sprite} of butterflies) sprite.material.dispose();
       rayTex.dispose();
       for (const sp of raySprites) {
         sp.material.dispose();
