@@ -239,11 +239,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         varying vec3 vWorld;
         varying float vDepth;
 
-        float wave(float phase) {
-          float detail = 1.0 - smoothstep(0.35, 2.8, fwidth(phase));
-          return sin(phase) * detail;
-        }
-
         vec2 shimmerGrain(vec2 cell, vec2 local) {
           float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
           vec2 offset = vec2(seed, fract(seed * 19.7)) * 0.64 + 0.18;
@@ -258,52 +253,24 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         void main() {
           float across = vRiver.x;
           float shore = abs(across);
-          float along = vRiver.y * 6.2831853;
           vec2 ground = vWorld.xz;
           float grain = sin(ground.x * 6.7 + sin(ground.y * 12.4))
                       * sin(ground.y * 8.3 - ground.x * 3.7);
           vec3 stone = mix(vec3(0.014, 0.025, 0.041), vec3(0.037, 0.059, 0.032),
                            0.5 + 0.24 * sin(ground.x * 1.6 + ground.y * 2.1) + grain * 0.18);
 
-          // The camera advances along the spline, so the water travels toward it.
-          float current = along + uTime * mix(0.008, 0.020, 1.0 - clamp(shore, 0.0, 1.0));
-          float bend = sin(current * 67.0 + across * 4.3) * 2.1
-                     + sin(current * 131.0 - across * 8.5) * 0.8;
-          float swell = wave(current * 438.0 + bend + across * 3.8);
-          float chop = wave(current * 917.0 + bend * 1.4 - across * 10.0);
-          float fine = wave(current * 1463.0 - across * 19.0 + bend);
-          float surface = swell * 0.64 + chop * 0.25 + fine * 0.11;
+          // Increasing the offset moves the grains back along the loop toward the camera.
+          float sandAlong = vRiver.y * 1120.0 + uTime * mix(2.5, 5.5, 1.0 - clamp(shore, 0.0, 1.0));
+          float drift = 0.50 * sin(sandAlong * (6.2831853 * 38.0 / 1120.0) + across * 7.0);
+          vec2 sandGrid = vec2(across * 33.0 + drift, sandAlong);
+          float detail = 1.0 - smoothstep(0.22, 1.0, max(fwidth(sandGrid.x), fwidth(sandGrid.y)));
+          float inside = 1.0 - smoothstep(0.85, 1.0, shore);
+          vec2 cell = floor(sandGrid);
+          cell.y = mod(cell.y, 1120.0);
+          vec2 sand = shimmerGrain(cell, fract(sandGrid)) * inside * detail;
 
-          vec3 eye = normalize(cameraPosition - vWorld);
-          float fresnel = pow(1.0 - clamp(eye.y, 0.0, 1.0), 3.0);
-          float ribbon = 0.26 + sin(along * 17.0 + sin(along * 9.0)) * 0.21;
-          float moonlight = exp(-abs(across - ribbon + chop * 0.13) * 4.5);
-          float streak = smoothstep(0.18, 0.86, surface);
-          float bankLight = smoothstep(0.44, 0.96, shore);
-          vec3 bankTint = mix(vec3(0.13, 0.065, 0.18), vec3(0.18, 0.11, 0.05),
-                              0.5 + 0.5 * sin(along * 23.0 + across * 2.3));
-          vec3 water = mix(vec3(0.009, 0.017, 0.023), vec3(0.022, 0.040, 0.056), fresnel);
-          water += (0.5 + surface * 0.5) * vec3(0.009, 0.018, 0.025);
-          water += streak * (0.35 + 0.65 * fresnel)
-                 * (vec3(0.026, 0.050, 0.074) + moonlight * vec3(0.17, 0.24, 0.29)
-                    + bankLight * bankTint);
-          water += bankTint * bankLight * smoothstep(0.985, 0.998, shore) * (0.10 + streak * 0.22);
-
-          // Advect fine blue flecks just inside both banks, with a slower current at the edge.
-          float sandAcross = (1.0 - shore) * 35.0;
-          float sandAlong = vRiver.y * 1120.0 + uTime * mix(1.5, 2.5, clamp((1.0 - shore) * 5.0, 0.0, 1.0));
-          vec2 sandGrid = vec2(sandAcross + 0.24 * sin(current * 81.0), sandAlong);
-          float sandDetail = 1.0 - smoothstep(0.2, 1.0, max(fwidth(sandGrid.x), fwidth(sandGrid.y)));
-          float sandEdge = smoothstep(0.73, 0.91, shore) * (1.0 - smoothstep(0.985, 1.0, shore));
-          if (sandEdge > 0.0) {
-            vec2 cell = floor(sandGrid);
-            cell.y = mod(cell.y, 1120.0) + step(0.0, across) * 1120.0;
-            vec2 sand = shimmerGrain(cell, fract(sandGrid)) * sandEdge * sandDetail;
-            water += sand.x * vec3(0.38, 0.76, 1.18) + sand.y * vec3(0.035, 0.13, 0.30);
-          }
-
-          vec3 color = mix(water, stone, smoothstep(0.96, 1.04, shore));
-          color = mix(color, vec3(0.012, 0.019, 0.033), smoothstep(16.0, 65.0, vDepth) * 0.72);
+          vec3 color = mix(vec3(0.004, 0.007, 0.014), stone, smoothstep(0.94, 1.05, shore));
+          color += sand.x * vec3(0.38, 0.76, 1.18) + sand.y * vec3(0.035, 0.13, 0.30);
           color *= 1.0 - smoothstep(46.0, 92.0, vDepth);
           gl_FragColor = vec4(color, 1.0 - smoothstep(0.04, 0.72, uHover));
         }
