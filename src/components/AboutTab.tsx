@@ -219,6 +219,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       uniforms: {uTime: riverClock, uHover: riverHover},
       side: THREE.DoubleSide,
       transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
       vertexShader: `
         varying vec2 vRiver;
         varying float vDepth;
@@ -235,15 +237,20 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         varying vec2 vRiver;
         varying float vDepth;
 
-        vec2 shimmerGrain(vec2 cell, vec2 local) {
+        vec2 shimmerGrain(vec2 cell, vec2 local, vec2 gridDx, vec2 gridDy) {
           float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
           vec2 offset = vec2(seed, fract(seed * 19.7)) * 0.64 + 0.18;
-          vec2 grain = (local - offset) * vec2(1.0, 0.68);
-          float radius = length(grain);
-          float core = 1.0 - smoothstep(0.025, 0.105, radius);
-          float halo = 1.0 - smoothstep(0.06, 0.22, radius);
+          vec2 grain = local - offset;
+          // Convert grid offsets to screen pixels so perspective cannot stretch the dots.
+          float area = abs(gridDx.x * gridDy.y - gridDx.y * gridDy.x);
+          vec2 pixelOffset = vec2(grain.x * gridDy.y - grain.y * gridDy.x,
+                                  gridDx.x * grain.y - gridDx.y * grain.x) / max(area, 0.00001);
+          float radius = length(pixelOffset);
+          float cellFade = 1.0 - smoothstep(0.10, 0.18, max(abs(grain.x), abs(grain.y)));
+          float core = 1.0 - smoothstep(0.45, 1.45, radius);
+          float halo = 1.0 - smoothstep(0.9, 3.5, radius);
           float twinkle = 0.62 + 0.38 * sin(uTime * (3.0 + seed * 2.0) + seed * 39.0);
-          return vec2(core, halo) * smoothstep(0.32, 0.88, seed) * twinkle;
+          return vec2(core, halo) * cellFade * smoothstep(0.32, 0.88, seed) * twinkle;
         }
 
         void main() {
@@ -258,12 +265,13 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           float inside = 1.0 - smoothstep(0.85, 1.0, shore);
           vec2 cell = floor(sandGrid);
           cell.y = mod(cell.y, 1120.0);
-          vec2 sand = shimmerGrain(cell, fract(sandGrid)) * inside * detail;
+          vec2 sand = shimmerGrain(cell, fract(sandGrid), dFdx(sandGrid), dFdy(sandGrid))
+                    * inside * detail;
 
-          vec3 color = vec3(0.004, 0.007, 0.014);
-          color += sand.x * vec3(0.38, 0.76, 1.18) + sand.y * vec3(0.035, 0.13, 0.30);
-          color *= 1.0 - smoothstep(46.0, 92.0, vDepth);
-          gl_FragColor = vec4(color, 1.0 - smoothstep(0.04, 0.72, uHover));
+          vec3 glow = sand.x * vec3(0.78, 1.35, 2.0) + sand.y * vec3(0.08, 0.28, 0.65);
+          float fade = (1.0 - smoothstep(46.0, 92.0, vDepth))
+                     * (1.0 - smoothstep(0.04, 0.72, uHover));
+          gl_FragColor = vec4(glow, fade);
         }
       `,
     });
