@@ -178,6 +178,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     const riverHalfWidth = (u: number) => 3.45 + 0.45 * Math.sin(u * Math.PI * 12);
     const bankRise = (distanceFromWater: number) => Math.pow(Math.max(0, distanceFromWater) * 0.21, 1.3);
     const riverClock = {value: 0};
+    const riverHover = {value: 0};
     const riverGeometry = new THREE.BufferGeometry();
     const riverPositions: number[] = [];
     const riverCoordinates: number[] = [];
@@ -216,8 +217,9 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     riverGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(riverCoordinates, 2));
     riverGeometry.setIndex(riverIndices);
     const riverMaterial = new THREE.ShaderMaterial({
-      uniforms: {uTime: riverClock},
+      uniforms: {uTime: riverClock, uHover: riverHover},
       side: THREE.DoubleSide,
+      transparent: true,
       vertexShader: `
         varying vec2 vRiver;
         varying vec3 vWorld;
@@ -232,6 +234,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       `,
       fragmentShader: `
         uniform float uTime;
+        uniform float uHover;
         varying vec2 vRiver;
         varying vec3 vWorld;
         varying float vDepth;
@@ -251,28 +254,40 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           vec3 stone = mix(vec3(0.014, 0.025, 0.041), vec3(0.037, 0.059, 0.032),
                            0.5 + 0.24 * sin(ground.x * 1.6 + ground.y * 2.1) + grain * 0.18);
 
-          float flow = along * 420.0 - uTime * 2.3;
-          float ripple = wave(flow + across * 5.0 + sin(along * 51.0) * 1.7)
-                       + wave(along * 671.0 - uTime * 3.4 - across * 13.0) * 0.55
-                       + wave(along * 237.0 - uTime * 1.4 + across * 20.0) * 0.32;
-          float glint = pow(clamp(ripple * 0.43 + 0.28, 0.0, 1.0), 4.0);
-          float ribbon = 0.38 + sin(along * 13.0 + sin(along * 7.0)) * 0.17;
-          float moonlight = exp(-abs(across - ribbon) * 4.2);
-          float banks = smoothstep(0.32, 0.97, shore);
-          vec3 reflection = mix(vec3(0.30, 0.15, 0.42), vec3(0.41, 0.23, 0.13),
-                                0.5 + 0.5 * sin(along * 22.0 + across * 1.7));
-          vec3 water = vec3(0.023, 0.048, 0.085) + vec3(0.021, 0.041, 0.084) * (0.5 + ripple * 0.21);
-          water += glint * (vec3(0.12, 0.19, 0.33) + moonlight * vec3(0.52, 0.65, 0.82)
-                            + banks * reflection);
+          // The middle of the current moves faster than the shallows.
+          float current = along - uTime * mix(0.0027, 0.0065, 1.0 - clamp(shore, 0.0, 1.0));
+          float bend = sin(current * 67.0 + across * 4.3) * 2.1
+                     + sin(current * 131.0 - across * 8.5) * 0.8;
+          float swell = wave(current * 438.0 + bend + across * 3.8);
+          float chop = wave(current * 917.0 + bend * 1.4 - across * 10.0);
+          float fine = wave(current * 1463.0 - across * 19.0 + bend);
+          float surface = swell * 0.64 + chop * 0.25 + fine * 0.11;
+
+          vec3 eye = normalize(cameraPosition - vWorld);
+          float fresnel = pow(1.0 - clamp(eye.y, 0.0, 1.0), 3.0);
+          float ribbon = 0.26 + sin(along * 17.0 + sin(along * 9.0)) * 0.21;
+          float moonlight = exp(-abs(across - ribbon + chop * 0.13) * 4.5);
+          float streak = smoothstep(0.18, 0.86, surface);
+          float bankLight = smoothstep(0.44, 0.96, shore);
+          vec3 bankTint = mix(vec3(0.13, 0.065, 0.18), vec3(0.18, 0.11, 0.05),
+                              0.5 + 0.5 * sin(along * 23.0 + across * 2.3));
+          vec3 water = mix(vec3(0.009, 0.017, 0.023), vec3(0.022, 0.040, 0.056), fresnel);
+          water += (0.5 + surface * 0.5) * vec3(0.009, 0.018, 0.025);
+          water += streak * (0.35 + 0.65 * fresnel)
+                 * (vec3(0.026, 0.050, 0.074) + moonlight * vec3(0.17, 0.24, 0.29)
+                    + bankLight * bankTint);
+          water += bankTint * bankLight * smoothstep(0.985, 0.998, shore) * (0.10 + streak * 0.22);
 
           vec3 color = mix(water, stone, smoothstep(0.96, 1.04, shore));
           color = mix(color, vec3(0.012, 0.019, 0.033), smoothstep(16.0, 65.0, vDepth) * 0.72);
           color *= 1.0 - smoothstep(46.0, 92.0, vDepth);
-          gl_FragColor = vec4(color, 1.0);
+          gl_FragColor = vec4(color, 1.0 - smoothstep(0.04, 0.72, uHover));
         }
       `,
     });
-    scene.add(new THREE.Mesh(riverGeometry, riverMaterial));
+    const river = new THREE.Mesh(riverGeometry, riverMaterial);
+    river.renderOrder = -1;
+    scene.add(river);
 
     // Flowers, leaves and ferns share the same point cloud.
     const FLOWER_COUNT = 12482;
@@ -747,6 +762,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       flowerUniforms.uHover.value = hoverProgress;
       flowerUniforms.uTime.value = elapsed;
       riverClock.value = elapsed;
+      riverHover.value = hoverProgress;
+      river.visible = hoverProgress < 0.72;
 
       const store = audioRef.current;
       if (store.isInitialized && store.filter && store.ctx) {
