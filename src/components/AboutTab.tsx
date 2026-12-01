@@ -184,8 +184,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     const riverCoordinates: number[] = [];
     const riverIndices: number[] = [];
     const riverSections = 384;
-    const bankOffsets = [4.5, 7, 12, 18];
-    const columns = bankOffsets.length * 2 + 3;
+    const columns = 3;
     const riverPoint = new THREE.Vector3();
     const riverTangent = new THREE.Vector3();
     const riverSide = new THREE.Vector3();
@@ -197,12 +196,12 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       valleyPath.getTangentAt(u % 1, riverTangent);
       riverSide.crossVectors(riverTangent, upVec).normalize();
       const width = riverHalfWidth(u);
-      const offsets = [...bankOffsets.map((offset) => -offset).reverse(), -width, 0, width, ...bankOffsets];
+      const offsets = [-width, 0, width];
       for (let column = 0; column < columns; column++) {
         const offset = offsets[column];
         riverPositions.push(
           riverPoint.x + riverSide.x * offset,
-          riverPoint.y - 2.6 + bankRise(Math.abs(offset) - width),
+          riverPoint.y - 2.6,
           riverPoint.z + riverSide.z * offset,
         );
         riverCoordinates.push(offset / width, u);
@@ -222,11 +221,9 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       transparent: true,
       vertexShader: `
         varying vec2 vRiver;
-        varying vec3 vWorld;
         varying float vDepth;
         void main() {
           vRiver = uv;
-          vWorld = position;
           vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
           vDepth = -viewPosition.z;
           gl_Position = projectionMatrix * viewPosition;
@@ -236,7 +233,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         uniform float uTime;
         uniform float uHover;
         varying vec2 vRiver;
-        varying vec3 vWorld;
         varying float vDepth;
 
         vec2 shimmerGrain(vec2 cell, vec2 local) {
@@ -253,11 +249,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         void main() {
           float across = vRiver.x;
           float shore = abs(across);
-          vec2 ground = vWorld.xz;
-          float grain = sin(ground.x * 6.7 + sin(ground.y * 12.4))
-                      * sin(ground.y * 8.3 - ground.x * 3.7);
-          vec3 stone = mix(vec3(0.014, 0.025, 0.041), vec3(0.037, 0.059, 0.032),
-                           0.5 + 0.24 * sin(ground.x * 1.6 + ground.y * 2.1) + grain * 0.18);
 
           // Increasing the offset moves the grains back along the loop toward the camera.
           float sandAlong = vRiver.y * 1120.0 + uTime * mix(2.5, 5.5, 1.0 - clamp(shore, 0.0, 1.0));
@@ -269,7 +260,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           cell.y = mod(cell.y, 1120.0);
           vec2 sand = shimmerGrain(cell, fract(sandGrid)) * inside * detail;
 
-          vec3 color = mix(vec3(0.004, 0.007, 0.014), stone, smoothstep(0.94, 1.05, shore));
+          vec3 color = vec3(0.004, 0.007, 0.014);
           color += sand.x * vec3(0.38, 0.76, 1.18) + sand.y * vec3(0.035, 0.13, 0.30);
           color *= 1.0 - smoothstep(46.0, 92.0, vDepth);
           gl_FragColor = vec4(color, 1.0 - smoothstep(0.04, 0.72, uHover));
