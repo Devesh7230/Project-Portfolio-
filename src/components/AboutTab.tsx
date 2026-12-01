@@ -1,0 +1,751 @@
+import {useEffect, useRef, useState} from 'react';
+import * as THREE from 'three';
+import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
+
+interface AboutTabProps {
+  onNavigateTab: (tab: 'project' | 'developer' | 'about') => void;
+}
+
+const VignetteNoiseShader = {
+  uniforms: {
+    tDiffuse: {value: null},
+    uTime: {value: 0},
+    uSpeed: {value: 0},
+    uResolution: {value: new THREE.Vector2(1, 1)},
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uSpeed;
+    uniform vec2 uResolution;
+    varying vec2 vUv;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+
+    void main() {
+      vec2 center = vUv - 0.5;
+      float dist = length(center);
+
+      // Subtle split-RGB chromatic shift near edges + motion
+      float shift = (0.0014 + uSpeed * 0.0045) * dist;
+      float r = texture2D(tDiffuse, vUv + vec2(shift, 0.0)).r;
+      float g = texture2D(tDiffuse, vUv).g;
+      float b = texture2D(tDiffuse, vUv - vec2(shift, 0.0)).b;
+      vec3 col = vec3(r, g, b);
+
+      // Fine RGB grain noise
+      float nR = hash(vUv * uResolution + uTime * 17.3) - 0.5;
+      float nG = hash(vUv * uResolution + uTime * 23.7 + 11.1) - 0.5;
+      float nB = hash(vUv * uResolution + uTime * 31.1 + 29.3) - 0.5;
+      col += vec3(nR, nG, nB) * 0.028;
+
+      // Vignette tightens as you move faster
+      float vigOuter = mix(0.95, 0.72, clamp(uSpeed * 1.8, 0.0, 1.0));
+      float vig = smoothstep(vigOuter, 0.22, dist);
+      col *= mix(0.28, 1.0, vig);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+};
+
+export default function AboutTab({onNavigateTab}: AboutTabProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [uiOn, setUiOn] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+
+  const hoverTargetRef = useRef(0);
+  const audioRef = useRef<{
+    ctx: AudioContext | null;
+    master: GainNode | null;
+    filter: BiquadFilterNode | null;
+    isInitialized: boolean;
+    muted: boolean;
+  }>({
+    ctx: null,
+    master: null,
+    filter: null,
+    isInitialized: false,
+    muted: true,
+  });
+
+  const initAudio = () => {
+    const store = audioRef.current;
+    if (store.isInitialized) return store;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 2200;
+      filter.Q.value = 0.7;
+
+      const master = ctx.createGain();
+      master.gain.value = 0.0001;
+
+      filter.connect(master);
+      master.connect(ctx.destination);
+
+      // Warm night-valley harmonic pad
+      const freqs = [110, 164.81, 220, 246.94, 329.63];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = f;
+        oscGain.gain.value = idx === 0 ? 0.14 : 0.055;
+
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.value = 0.08 + idx * 0.03;
+        lfoGain.gain.value = 0.02;
+        lfo.connect(lfoGain);
+        lfoGain.connect(oscGain.gain);
+        lfo.start();
+
+        osc.connect(oscGain);
+        oscGain.connect(filter);
+        osc.start();
+      });
+
+      store.ctx = ctx;
+      store.master = master;
+      store.filter = filter;
+      store.isInitialized = true;
+    } catch {
+      // Ignore Web Audio errors in restricted contexts
+    }
+    return store;
+  };
+
+  const toggleSound = () => {
+    const store = initAudio();
+    if (!store.isInitialized || !store.ctx || !store.master) return;
+    if (store.ctx.state === 'suspended') {
+      store.ctx.resume().catch(() => {});
+    }
+    const nextMuted = !store.muted;
+    store.muted = nextMuted;
+    const now = store.ctx.currentTime;
+    store.master.gain.cancelScheduledValues(now);
+    store.master.gain.setTargetAtTime(nextMuted ? 0.0001 : 0.22, now, 0.25);
+    setIsMuted(nextMuted);
+  };
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const container = containerRef.current;
+    if (!container) return;
+
+    const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x020305, 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x03050a, 0.026);
+
+    const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 160);
+
+    // Closed serpentine valley spline
+    const pathPoints: THREE.Vector3[] = [];
+    const SEGMENTS = 24;
+    const RADIUS = 68;
+    for (let i = 0; i < SEGMENTS; i++) {
+      const a = (i / SEGMENTS) * Math.PI * 2;
+      const r = RADIUS + Math.sin(a * 3) * 14 + Math.cos(a * 2) * 8;
+      const y = 3.2 + Math.sin(a * 4) * 1.4;
+      pathPoints.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+    }
+    const valleyPath = new THREE.CatmullRomCurve3(pathPoints, true, 'catmullrom', 0.5);
+
+    // Build flower & leaf point cloud scattered along the valley floor & slopes
+    const FLOWER_COUNT = 13500;
+    const positions = new Float32Array(FLOWER_COUNT * 3);
+    const colors = new Float32Array(FLOWER_COUNT * 3);
+    const sizes = new Float32Array(FLOWER_COUNT);
+    const seeds = new Float32Array(FLOWER_COUNT);
+    const types = new Float32Array(FLOWER_COUNT); // 0 = flower, 1 = leaf
+    const scatterDirs = new Float32Array(FLOWER_COUNT * 3);
+
+    const palette = [
+      new THREE.Color('#f5efe2'), // warm cream
+      new THREE.Color('#e8d5ff'), // moonlit lavender
+      new THREE.Color('#a688fa'), // twilight violet
+      new THREE.Color('#f3a8c7'), // night rose
+      new THREE.Color('#86e3ce'), // bioluminescent mint
+      new THREE.Color('#f9d98c'), // soft nectar gold
+    ];
+    const leafPalette = [
+      new THREE.Color('#1d4b3e'),
+      new THREE.Color('#285e4d'),
+      new THREE.Color('#3a7560'),
+    ];
+
+    const tmpPt = new THREE.Vector3();
+    const tmpTan = new THREE.Vector3();
+    const tmpSide = new THREE.Vector3();
+    const upVec = new THREE.Vector3(0, 1, 0);
+
+    for (let i = 0; i < FLOWER_COUNT; i++) {
+      const u = Math.random();
+      valleyPath.getPointAt(u, tmpPt);
+      valleyPath.getTangentAt(u, tmpTan);
+      tmpSide.crossVectors(tmpTan, upVec).normalize();
+
+      // Distribute across valley floor and gently rising banks
+      const sideSign = Math.random() < 0.5 ? -1 : 1;
+      const latDist = (1.6 + Math.pow(Math.random(), 1.25) * 26.0) * sideSign;
+      const bankHeight = Math.pow(Math.abs(latDist) * 0.14, 1.55) * 0.85;
+      const microUndulation = Math.sin(tmpPt.x * 0.18 + latDist * 0.25) * 0.65;
+      const yBase = tmpPt.y - 2.6 + bankHeight + microUndulation + (Math.random() - 0.5) * 0.7;
+
+      const px = tmpPt.x + tmpSide.x * latDist + (Math.random() - 0.5) * 1.4;
+      const py = yBase;
+      const pz = tmpPt.z + tmpSide.z * latDist + (Math.random() - 0.5) * 1.4;
+
+      positions[i * 3] = px;
+      positions[i * 3 + 1] = py;
+      positions[i * 3 + 2] = pz;
+
+      const isLeaf = Math.random() < 0.36 ? 1.0 : 0.0;
+      types[i] = isLeaf;
+      seeds[i] = Math.random();
+
+      const col = isLeaf
+        ? leafPalette[Math.floor(Math.random() * leafPalette.length)]
+        : palette[Math.floor(Math.random() * palette.length)];
+
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+
+      sizes[i] = isLeaf ? 0.55 + Math.random() * 0.85 : 0.48 + Math.random() * 1.05;
+
+      // Outward radial dispersion direction for hover transition
+      const ang = Math.random() * Math.PI * 2;
+      scatterDirs[i * 3] = Math.cos(ang) * (4.0 + Math.random() * 10.0);
+      scatterDirs[i * 3 + 1] = 2.5 + Math.random() * 12.0;
+      scatterDirs[i * 3 + 2] = Math.sin(ang) * (4.0 + Math.random() * 10.0);
+    }
+
+    const flowerGeo = new THREE.BufferGeometry();
+    flowerGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    flowerGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    flowerGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    flowerGeo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+    flowerGeo.setAttribute('aType', new THREE.BufferAttribute(types, 1));
+    flowerGeo.setAttribute('aScatter', new THREE.BufferAttribute(scatterDirs, 3));
+
+    const flowerUniforms = {
+      uTime: {value: 0},
+      uPixelRatio: {value: Math.min(window.devicePixelRatio, 2)},
+      uMouse: {value: new THREE.Vector2(99, 99)},
+      uAspect: {value: window.innerWidth / window.innerHeight},
+      uHover: {value: 0},
+    };
+
+    const flowerMat = new THREE.ShaderMaterial({
+      uniforms: flowerUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aSeed;
+        attribute float aType;
+        attribute vec3 aScatter;
+
+        uniform float uTime;
+        uniform float uPixelRatio;
+        uniform vec2 uMouse;
+        uniform float uAspect;
+        uniform float uHover;
+
+        varying vec3 vColor;
+        varying float vSeed;
+        varying float vType;
+        varying float vGlow;
+        varying float vFade;
+
+        void main() {
+          vColor = aColor;
+          vSeed = aSeed;
+          vType = aType;
+
+          vec3 pos = position;
+          // Gentle wind sway
+          float sway = sin(uTime * 0.9 + aSeed * 12.0 + pos.x * 0.15) * 0.14;
+          pos.x += sway;
+          pos.y += cos(uTime * 0.7 + aSeed * 9.0) * 0.06;
+
+          // Disperse outward into glowing particles on hover
+          pos += aScatter * uHover;
+
+          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+          float dist = max(0.5, -mvPosition.z);
+
+          // Flowers bloom from small to full size as they approach; leaves grow further back
+          float bloom = aType < 0.5
+            ? smoothstep(54.0, 10.0, dist)
+            : smoothstep(72.0, 18.0, dist);
+          float sizeFactor = mix(0.28, 1.28, bloom);
+          sizeFactor *= mix(1.0, 0.55, uHover);
+
+          vec4 clipPos = projectionMatrix * mvPosition;
+          vec2 ndc = clipPos.xy / max(0.001, clipPos.w);
+
+          // Screen-space mouse push + proximity glow
+          vec2 delta = ndc - uMouse;
+          delta.x *= uAspect;
+          float mDist = length(delta);
+          float push = exp(-mDist * 6.5) * 0.24;
+          vec2 pushDir = mDist > 0.0001 ? normalize(delta) : vec2(0.0);
+          clipPos.xy += vec2(pushDir.x / uAspect, pushDir.y) * push * clipPos.w;
+
+          vGlow = exp(-mDist * 5.2);
+          vFade = smoothstep(74.0, 22.0, dist) * smoothstep(0.6, 2.4, dist);
+
+          gl_PointSize = aSize * sizeFactor * uPixelRatio * (185.0 / dist);
+          gl_PointSize = clamp(gl_PointSize, 1.0, 72.0);
+          gl_Position = clipPos;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vSeed;
+        varying float vType;
+        varying float vGlow;
+        varying float vFade;
+
+        uniform float uHover;
+
+        void main() {
+          vec2 uv = gl_PointCoord * 2.0 - 1.0;
+          float r = length(uv);
+          float angle = atan(uv.y, uv.x);
+
+          float alpha = 0.0;
+          vec3 col = vColor;
+
+          if (uHover > 0.45) {
+            // Soft floating orb during dispersion
+            float orb = smoothstep(0.95, 0.05, r);
+            alpha = orb * orb;
+            col = mix(vColor, vec3(0.96, 0.94, 0.89), 0.35 + vGlow * 0.5);
+          } else if (vType < 0.5) {
+            // Multi-petal flower sprite
+            float petals = 5.0 + floor(vSeed * 2.0);
+            float shape = 0.66 + 0.34 * cos(angle * petals + vSeed * 6.2831);
+            float petalMask = smoothstep(shape, shape - 0.32, r);
+            float core = smoothstep(0.28, 0.0, r);
+            alpha = max(petalMask * 0.78, core);
+            col = mix(vColor, vec3(0.98, 0.95, 0.86), core * 0.75 + vGlow * 0.6);
+          } else {
+            // Botanical leaf sprite
+            float rot = vSeed * 6.2831;
+            float cs = cos(rot);
+            float sn = sin(rot);
+            vec2 luv = vec2(uv.x * cs - uv.y * sn, uv.x * sn + uv.y * cs);
+            float leafDist = abs(luv.x) * 1.9 + abs(luv.y) * 0.85;
+            alpha = smoothstep(0.95, 0.25, leafDist) * 0.62;
+            col = mix(vColor, vec3(0.65, 0.92, 0.82), vGlow * 0.5);
+          }
+
+          alpha *= vFade * (0.72 + vGlow * 0.65);
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    const flowers = new THREE.Points(flowerGeo, flowerMat);
+    flowers.frustumCulled = false;
+    scene.add(flowers);
+
+    // Floating night dust / pollen motes
+    const DUST_COUNT = 750;
+    const dustPos = new Float32Array(DUST_COUNT * 3);
+    const dustSeed = new Float32Array(DUST_COUNT);
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const u = Math.random();
+      valleyPath.getPointAt(u, tmpPt);
+      dustPos[i * 3] = tmpPt.x + (Math.random() - 0.5) * 32;
+      dustPos[i * 3 + 1] = tmpPt.y + (Math.random() - 0.3) * 10;
+      dustPos[i * 3 + 2] = tmpPt.z + (Math.random() - 0.5) * 32;
+      dustSeed[i] = Math.random();
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(dustSeed, 1));
+    const dustMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: flowerUniforms.uTime,
+        uPixelRatio: flowerUniforms.uPixelRatio,
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute float aSeed;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          p.y += sin(uTime * 0.6 + aSeed * 15.0) * 0.7;
+          p.x += cos(uTime * 0.4 + aSeed * 11.0) * 0.5;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          float d = max(1.0, -mv.z);
+          vAlpha = smoothstep(55.0, 10.0, d) * (0.3 + 0.35 * sin(uTime * 1.4 + aSeed * 20.0));
+          gl_PointSize = (2.2 + aSeed * 2.5) * uPixelRatio * (40.0 / d);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        varying float vAlpha;
+        void main() {
+          float r = length(gl_PointCoord * 2.0 - 1.0);
+          float a = smoothstep(1.0, 0.1, r) * vAlpha;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(0.96, 0.94, 0.88, a);
+        }
+      `,
+    });
+    const dust = new THREE.Points(dustGeo, dustMat);
+    dust.frustumCulled = false;
+    scene.add(dust);
+
+    // Subtle moonlit ray sprites along valley
+    const rayCanvas = document.createElement('canvas');
+    rayCanvas.width = 64;
+    rayCanvas.height = 256;
+    const rctx = rayCanvas.getContext('2d');
+    if (rctx) {
+      const grad = rctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, 'rgba(245, 239, 226, 0.0)');
+      grad.addColorStop(0.35, 'rgba(215, 225, 255, 0.10)');
+      grad.addColorStop(1, 'rgba(245, 239, 226, 0.0)');
+      rctx.fillStyle = grad;
+      rctx.fillRect(0, 0, 64, 256);
+    }
+    const rayTex = new THREE.CanvasTexture(rayCanvas);
+    const raySprites: THREE.Sprite[] = [];
+    for (let i = 0; i < 14; i++) {
+      const spMat = new THREE.SpriteMaterial({
+        map: rayTex,
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(spMat);
+      valleyPath.getPointAt(i / 14, tmpPt);
+      sp.position.set(tmpPt.x + (Math.random() - 0.5) * 14, tmpPt.y + 8, tmpPt.z + (Math.random() - 0.5) * 14);
+      sp.scale.set(9 + Math.random() * 8, 28 + Math.random() * 12, 1);
+      scene.add(sp);
+      raySprites.push(sp);
+    }
+
+    // Post-processing
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    let vigPass: ShaderPass | null = null;
+    try {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        0.78,
+        0.62,
+        0.26,
+      );
+      composer.addPass(bloomPass);
+      vigPass = new ShaderPass(VignetteNoiseShader);
+      vigPass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
+      composer.addPass(vigPass);
+    } catch {
+      composer = null;
+    }
+
+    // Virtual scroller + mouse state
+    let pathT = 0;
+    let scrollVel = 0;
+    let smoothSpeed = 0;
+    let lastTouchY: number | null = null;
+    let pointerNdcX = 0;
+    let pointerNdcY = 0;
+    let smoothCamTiltX = 0;
+    let smoothCamTiltY = 0;
+    let hoverProgress = 0;
+
+    const onWheel = (e: WheelEvent) => {
+      scrollVel += e.deltaY * 0.000018;
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 0) lastTouchY = e.touches[0].clientY;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0 && lastTouchY !== null) {
+        const dy = lastTouchY - e.touches[0].clientY;
+        lastTouchY = e.touches[0].clientY;
+        // 20x touch multiplier
+        scrollVel += dy * 20 * 0.000012;
+      }
+    };
+    const onTouchEnd = () => {
+      lastTouchY = null;
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      pointerNdcX = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNdcY = -(e.clientY / window.innerHeight) * 2 + 1;
+      flowerUniforms.uMouse.value.set(pointerNdcX, pointerNdcY);
+    };
+
+    const onResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(w, h);
+      flowerUniforms.uPixelRatio.value = Math.min(window.devicePixelRatio, 2);
+      flowerUniforms.uAspect.value = w / h;
+      if (composer) composer.setSize(w, h);
+      if (bloomPass) bloomPass.setSize(w, h);
+      if (vigPass) vigPass.uniforms.uResolution.value.set(w, h);
+    };
+
+    window.addEventListener('wheel', onWheel, {passive: true});
+    window.addEventListener('touchstart', onTouchStart, {passive: true});
+    window.addEventListener('touchmove', onTouchMove, {passive: true});
+    window.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('resize', onResize);
+
+    // Trigger loader fade-out + UI reveal
+    const loadTimer = window.setTimeout(() => setLoaded(true), 320);
+    const introTimer = window.setTimeout(() => setUiOn(true), 680);
+
+    const camPos = new THREE.Vector3();
+    const lookTarget = new THREE.Vector3();
+    const clock = new THREE.Clock();
+    let rafId = 0;
+
+    const animate = () => {
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      // Smooth hover dispersion + audio filter muffling
+      const hTarget = hoverTargetRef.current;
+      hoverProgress += (hTarget - hoverProgress) * 0.055;
+      flowerUniforms.uHover.value = hoverProgress;
+      flowerUniforms.uTime.value = elapsed;
+
+      const store = audioRef.current;
+      if (store.isInitialized && store.filter && store.ctx) {
+        const targetCutoff = hTarget > 0.5 ? 320 : 2200;
+        store.filter.frequency.setTargetAtTime(targetCutoff, store.ctx.currentTime, 0.18);
+      }
+
+      // Idle drift + virtual scroll eased to a stop during hover
+      const flightMix = 1 - hoverProgress;
+      const idleDrift = 0.00014 * (dt * 60) * flightMix;
+      scrollVel *= Math.pow(0.92, dt * 60);
+      const step = idleDrift + scrollVel * flightMix;
+      pathT = (pathT + step + 1) % 1;
+
+      smoothSpeed += (Math.min(1, Math.abs(scrollVel) * 140) - smoothSpeed) * 0.08;
+
+      valleyPath.getPointAt(pathT, camPos);
+      valleyPath.getPointAt((pathT + 0.018) % 1, lookTarget);
+
+      smoothCamTiltX += (pointerNdcX * 0.85 - smoothCamTiltX) * 0.04;
+      smoothCamTiltY += (pointerNdcY * 0.45 - smoothCamTiltY) * 0.04;
+
+      camera.position.copy(camPos);
+      camera.lookAt(
+        lookTarget.x + smoothCamTiltX * 2.2,
+        lookTarget.y - 0.55 + smoothCamTiltY * 1.4,
+        lookTarget.z,
+      );
+
+      if (vigPass) {
+        vigPass.uniforms.uTime.value = elapsed;
+        vigPass.uniforms.uSpeed.value = smoothSpeed;
+      }
+
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+
+      rafId = requestAnimationFrame(animate);
+    };
+
+    animate();
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(loadTimer);
+      window.clearTimeout(introTimer);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('resize', onResize);
+
+      if (audioRef.current.ctx) {
+        audioRef.current.ctx.close().catch(() => {});
+        audioRef.current.ctx = null;
+        audioRef.current.isInitialized = false;
+      }
+
+      flowerGeo.dispose();
+      flowerMat.dispose();
+      dustGeo.dispose();
+      dustMat.dispose();
+      rayTex.dispose();
+      for (const sp of raySprites) {
+        sp.material.dispose();
+      }
+      composer?.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  return (
+    <div className="fernhollow-root">
+      <div id="valley" aria-hidden="true">
+        <div className="js-canvas-container" ref={containerRef} />
+      </div>
+
+      <div className={`ui ${uiOn ? 'on' : ''}`} id="ui">
+        <header>
+          <a
+            className="logo"
+            href="#fernhollow"
+            aria-label="Fernhollow"
+            onClick={(e) => {
+              e.preventDefault();
+            }}
+          >
+            Fernhollow
+          </a>
+          <nav aria-label="Main">
+            <a
+              href="#work"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateTab('project');
+              }}
+            >
+              Work
+            </a>
+            <a
+              href="#about"
+              onClick={(e) => {
+                e.preventDefault();
+              }}
+            >
+              About
+            </a>
+            <a
+              href="#journal"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateTab('developer');
+              }}
+            >
+              Journal
+            </a>
+            <a
+              className="pill"
+              href="#contact"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateTab('project');
+              }}
+            >
+              Let’s talk
+            </a>
+          </nav>
+        </header>
+
+        <section className="hero">
+          <h1>Grown, not built.</h1>
+          <p className="cap">
+            Rooted in nature.
+            <br />
+            Built for what’s next.
+          </p>
+          <a
+            className="go"
+            href="#work"
+            id="go"
+            aria-label="See our work"
+            onPointerEnter={() => {
+              hoverTargetRef.current = 1;
+            }}
+            onPointerLeave={() => {
+              hoverTargetRef.current = 0;
+            }}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateTab('project');
+            }}
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M4 12h16M14 6l6 6-6 6" />
+            </svg>
+          </a>
+        </section>
+
+        <div className="corner">
+          <span>Scroll to wander</span>
+          <i />
+          <button
+            type="button"
+            className="sound"
+            id="sound"
+            aria-pressed={!isMuted}
+            aria-label="Ambient sound"
+            onClick={toggleSound}
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z" />
+              <path className="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+              <path className="x" d="m16 10 4 4m0-4-4 4" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div className={`loader ${loaded ? 'gone' : ''}`} id="loader">
+        <span />
+      </div>
+    </div>
+  );
+}

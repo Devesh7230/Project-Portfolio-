@@ -7,18 +7,6 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [
-      {
-        name: 'externalize-three-dev',
-        apply: 'serve',
-        resolveId(id) {
-          if (id === 'three') {
-            return {
-              id: 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
-              external: true,
-            };
-          }
-        },
-      },
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -51,11 +39,6 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
-    },
-    build: {
-      rolldownOptions: {
-        external: ['three'],
-      },
     },
   };
 });
