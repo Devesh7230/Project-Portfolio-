@@ -177,7 +177,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
 
     const riverHalfWidth = (u: number) => 3.45 + 0.45 * Math.sin(u * Math.PI * 12);
     const bankRise = (distanceFromWater: number) => Math.pow(Math.max(0, distanceFromWater) * 0.21, 1.3);
-    const riverClock = {value: 0};
+    const sandCycleSeconds = 240;
+    const sandCycle = {value: 0};
     const riverHover = {value: 0};
     const riverGeometry = new THREE.BufferGeometry();
     const riverPositions: number[] = [];
@@ -216,7 +217,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     riverGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(riverCoordinates, 2));
     riverGeometry.setIndex(riverIndices);
     const riverMaterial = new THREE.ShaderMaterial({
-      uniforms: {uTime: riverClock, uHover: riverHover},
+      uniforms: {uCycle: sandCycle, uHover: riverHover},
       side: THREE.DoubleSide,
       transparent: true,
       depthWrite: false,
@@ -232,7 +233,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         }
       `,
       fragmentShader: `
-        uniform float uTime;
+        uniform float uCycle;
         uniform float uHover;
         varying vec2 vRiver;
         varying float vDepth;
@@ -249,7 +250,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           float cellFade = 1.0 - smoothstep(0.10, 0.18, max(abs(grain.x), abs(grain.y)));
           float core = 1.0 - smoothstep(0.45, 1.45, radius);
           float halo = 1.0 - smoothstep(0.9, 3.5, radius);
-          float twinkle = 0.62 + 0.38 * sin(uTime * (3.0 + seed * 2.0) + seed * 39.0);
+          float twinkle = 0.72 + 0.28 * sin(uCycle * 6.2831853 * floor(115.0 + seed * 76.0) + seed * 39.0);
           return vec2(core, halo) * cellFade * smoothstep(0.32, 0.88, seed) * twinkle;
         }
 
@@ -257,8 +258,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           float across = vRiver.x;
           float shore = abs(across);
 
-          // Increasing the offset moves the grains back along the loop toward the camera.
-          float sandAlong = vRiver.y * 1120.0 + uTime * mix(2.5, 5.5, 1.0 - clamp(shore, 0.0, 1.0));
+          // A shared, repeating offset moves grains toward the camera without growing spatial derivatives.
+          float sandAlong = (vRiver.y + uCycle) * 1120.0;
           float drift = 0.50 * sin(sandAlong * (6.2831853 * 38.0 / 1120.0) + across * 7.0);
           vec2 sandGrid = vec2(across * 33.0 + drift, sandAlong);
           float detail = 1.0 - smoothstep(0.22, 1.0, max(fwidth(sandGrid.x), fwidth(sandGrid.y)));
@@ -268,7 +269,11 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           vec2 sand = shimmerGrain(cell, fract(sandGrid), dFdx(sandGrid), dFdy(sandGrid))
                     * inside * detail;
 
-          vec3 glow = sand.x * vec3(0.78, 1.35, 2.0) + sand.y * vec3(0.08, 0.28, 0.65);
+          float colorSeed = fract(sin(dot(cell, vec2(269.5, 183.3))) * 17431.713);
+          float gold = step(0.75, colorSeed);
+          vec3 coreColor = mix(vec3(0.78, 1.35, 2.0), vec3(2.0, 1.32, 0.44), gold);
+          vec3 haloColor = mix(vec3(0.08, 0.28, 0.65), vec3(0.66, 0.26, 0.035), gold);
+          vec3 glow = sand.x * coreColor + sand.y * haloColor;
           float fade = (1.0 - smoothstep(46.0, 92.0, vDepth))
                      * (1.0 - smoothstep(0.04, 0.72, uHover));
           gl_FragColor = vec4(glow, fade);
@@ -751,7 +756,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       hoverProgress += (hTarget - hoverProgress) * 0.055;
       flowerUniforms.uHover.value = hoverProgress;
       flowerUniforms.uTime.value = elapsed;
-      riverClock.value = elapsed;
+      sandCycle.value = (elapsed % sandCycleSeconds) / sandCycleSeconds;
       riverHover.value = hoverProgress;
       river.visible = hoverProgress < 0.72;
 
