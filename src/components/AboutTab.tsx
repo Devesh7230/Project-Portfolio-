@@ -244,12 +244,15 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           return sin(phase) * detail;
         }
 
-        float shimmerGrain(vec2 cell, vec2 local) {
+        vec2 shimmerGrain(vec2 cell, vec2 local) {
           float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
           vec2 offset = vec2(seed, fract(seed * 19.7)) * 0.64 + 0.18;
           vec2 grain = (local - offset) * vec2(1.0, 0.68);
-          float fleck = 1.0 - smoothstep(0.035, 0.15, length(grain));
-          return fleck * smoothstep(0.32, 0.88, seed);
+          float radius = length(grain);
+          float core = 1.0 - smoothstep(0.025, 0.105, radius);
+          float halo = 1.0 - smoothstep(0.06, 0.22, radius);
+          float twinkle = 0.62 + 0.38 * sin(uTime * (3.0 + seed * 2.0) + seed * 39.0);
+          return vec2(core, halo) * smoothstep(0.32, 0.88, seed) * twinkle;
         }
 
         void main() {
@@ -295,8 +298,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           if (sandEdge > 0.0) {
             vec2 cell = floor(sandGrid);
             cell.y = mod(cell.y, 1120.0) + step(0.0, across) * 1120.0;
-            float sand = shimmerGrain(cell, fract(sandGrid)) * sandEdge * sandDetail;
-            water += sand * (0.55 + 0.45 * streak) * vec3(0.055, 0.18, 0.32);
+            vec2 sand = shimmerGrain(cell, fract(sandGrid)) * sandEdge * sandDetail;
+            water += sand.x * vec3(0.38, 0.76, 1.18) + sand.y * vec3(0.035, 0.13, 0.30);
           }
 
           vec3 color = mix(water, stone, smoothstep(0.96, 1.04, shore));
