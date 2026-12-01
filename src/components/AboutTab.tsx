@@ -175,6 +175,105 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     }
     const valleyPath = new THREE.CatmullRomCurve3(pathPoints, true, 'catmullrom', 0.5);
 
+    const riverHalfWidth = (u: number) => 3.45 + 0.45 * Math.sin(u * Math.PI * 12);
+    const bankRise = (distanceFromWater: number) => Math.pow(Math.max(0, distanceFromWater) * 0.21, 1.3);
+    const riverClock = {value: 0};
+    const riverGeometry = new THREE.BufferGeometry();
+    const riverPositions: number[] = [];
+    const riverCoordinates: number[] = [];
+    const riverIndices: number[] = [];
+    const riverSections = 384;
+    const bankOffsets = [4.5, 7, 12, 18];
+    const columns = bankOffsets.length * 2 + 3;
+    const riverPoint = new THREE.Vector3();
+    const riverTangent = new THREE.Vector3();
+    const riverSide = new THREE.Vector3();
+    const upVec = new THREE.Vector3(0, 1, 0);
+
+    for (let section = 0; section <= riverSections; section++) {
+      const u = section / riverSections;
+      valleyPath.getPointAt(u % 1, riverPoint);
+      valleyPath.getTangentAt(u % 1, riverTangent);
+      riverSide.crossVectors(riverTangent, upVec).normalize();
+      const width = riverHalfWidth(u);
+      const offsets = [...bankOffsets.map((offset) => -offset).reverse(), -width, 0, width, ...bankOffsets];
+      for (let column = 0; column < columns; column++) {
+        const offset = offsets[column];
+        riverPositions.push(
+          riverPoint.x + riverSide.x * offset,
+          riverPoint.y - 2.6 + bankRise(Math.abs(offset) - width),
+          riverPoint.z + riverSide.z * offset,
+        );
+        riverCoordinates.push(offset / width, u);
+        if (section < riverSections && column < columns - 1) {
+          const vertex = section * columns + column;
+          riverIndices.push(vertex, vertex + columns, vertex + 1,
+            vertex + 1, vertex + columns, vertex + columns + 1);
+        }
+      }
+    }
+    riverGeometry.setAttribute('position', new THREE.Float32BufferAttribute(riverPositions, 3));
+    riverGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(riverCoordinates, 2));
+    riverGeometry.setIndex(riverIndices);
+    const riverMaterial = new THREE.ShaderMaterial({
+      uniforms: {uTime: riverClock},
+      side: THREE.DoubleSide,
+      vertexShader: `
+        varying vec2 vRiver;
+        varying vec3 vWorld;
+        varying float vDepth;
+        void main() {
+          vRiver = uv;
+          vWorld = position;
+          vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+          vDepth = -viewPosition.z;
+          gl_Position = projectionMatrix * viewPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vRiver;
+        varying vec3 vWorld;
+        varying float vDepth;
+
+        float wave(float phase) {
+          float detail = 1.0 - smoothstep(0.35, 2.8, fwidth(phase));
+          return sin(phase) * detail;
+        }
+
+        void main() {
+          float across = vRiver.x;
+          float shore = abs(across);
+          float along = vRiver.y * 6.2831853;
+          vec2 ground = vWorld.xz;
+          float grain = sin(ground.x * 6.7 + sin(ground.y * 12.4))
+                      * sin(ground.y * 8.3 - ground.x * 3.7);
+          vec3 stone = mix(vec3(0.014, 0.025, 0.041), vec3(0.037, 0.059, 0.032),
+                           0.5 + 0.24 * sin(ground.x * 1.6 + ground.y * 2.1) + grain * 0.18);
+
+          float flow = along * 420.0 - uTime * 2.3;
+          float ripple = wave(flow + across * 5.0 + sin(along * 51.0) * 1.7)
+                       + wave(along * 671.0 - uTime * 3.4 - across * 13.0) * 0.55
+                       + wave(along * 237.0 - uTime * 1.4 + across * 20.0) * 0.32;
+          float glint = pow(clamp(ripple * 0.43 + 0.28, 0.0, 1.0), 4.0);
+          float ribbon = 0.38 + sin(along * 13.0 + sin(along * 7.0)) * 0.17;
+          float moonlight = exp(-abs(across - ribbon) * 4.2);
+          float banks = smoothstep(0.32, 0.97, shore);
+          vec3 reflection = mix(vec3(0.30, 0.15, 0.42), vec3(0.41, 0.23, 0.13),
+                                0.5 + 0.5 * sin(along * 22.0 + across * 1.7));
+          vec3 water = vec3(0.023, 0.048, 0.085) + vec3(0.021, 0.041, 0.084) * (0.5 + ripple * 0.21);
+          water += glint * (vec3(0.12, 0.19, 0.33) + moonlight * vec3(0.52, 0.65, 0.82)
+                            + banks * reflection);
+
+          vec3 color = mix(water, stone, smoothstep(0.96, 1.04, shore));
+          color = mix(color, vec3(0.012, 0.019, 0.033), smoothstep(16.0, 65.0, vDepth) * 0.72);
+          color *= 1.0 - smoothstep(46.0, 92.0, vDepth);
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `,
+    });
+    scene.add(new THREE.Mesh(riverGeometry, riverMaterial));
+
     // Flowers, leaves and ferns share the same point cloud.
     const FLOWER_COUNT = 12482;
     const LEAF_COUNT = 2025;
@@ -204,7 +303,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     const tmpPt = new THREE.Vector3();
     const tmpTan = new THREE.Vector3();
     const tmpSide = new THREE.Vector3();
-    const upVec = new THREE.Vector3(0, 1, 0);
 
     for (let i = 0; i < PLANT_COUNT; i++) {
       const u = Math.random();
@@ -215,16 +313,16 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       const type = i < FLOWER_COUNT ? 0 : i < FLOWER_COUNT + LEAF_COUNT ? 1 : 2;
       const sideSign = Math.random() < 0.5 ? -1 : 1;
       const bed = u * 36 + (sideSign > 0 ? 0.5 : 0);
-      const bedCenter = 6.5 + 3.0 * Math.sin(bed * Math.PI * 2);
+      const width = riverHalfWidth(u);
+      const bedCenter = width + 4.0 + 1.9 * Math.sin(bed * Math.PI * 2);
       // Mix planted drifts along the banks with scattered plants farther out.
       const bedWidth = type === 0 ? 4 / 1.1 : 4;
       const bankDistance = Math.random() < 0.58
         ? bedCenter + (Math.random() - 0.5) * bedWidth
-        : 1.6 + Math.pow(Math.random(), 1.25) * 26.0;
+        : width + 0.85 + Math.pow(Math.random(), 1.45) * 13.0;
       const latDist = bankDistance * sideSign;
-      const bankHeight = Math.pow(Math.abs(latDist) * 0.14, 1.55) * 0.85;
-      const microUndulation = Math.sin(tmpPt.x * 0.18 + latDist * 0.25) * 0.65;
-      const yBase = tmpPt.y - 2.6 + bankHeight + microUndulation + (Math.random() - 0.5) * 0.7;
+      const bankHeight = bankRise(bankDistance - width);
+      const yBase = tmpPt.y - 2.6 + bankHeight + 0.5 + Math.random() * 0.85;
 
       const px = tmpPt.x + tmpSide.x * latDist + (Math.random() - 0.5) * 1.4;
       const py = yBase - (type === 0 ? 0 : 0.25);
@@ -648,6 +746,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       hoverProgress += (hTarget - hoverProgress) * 0.055;
       flowerUniforms.uHover.value = hoverProgress;
       flowerUniforms.uTime.value = elapsed;
+      riverClock.value = elapsed;
 
       const store = audioRef.current;
       if (store.isInitialized && store.filter && store.ctx) {
@@ -746,6 +845,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
 
       flowerGeo.dispose();
       flowerMat.dispose();
+      riverGeometry.dispose();
+      riverMaterial.dispose();
       dustGeo.dispose();
       dustMat.dispose();
       butterflyTexture.dispose();
