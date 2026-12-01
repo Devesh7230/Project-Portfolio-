@@ -175,14 +175,14 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     }
     const valleyPath = new THREE.CatmullRomCurve3(pathPoints, true, 'catmullrom', 0.5);
 
-    // Build flower & leaf point cloud scattered along the valley floor & slopes
-    const FLOWER_COUNT = 13500;
-    const positions = new Float32Array(FLOWER_COUNT * 3);
-    const colors = new Float32Array(FLOWER_COUNT * 3);
-    const sizes = new Float32Array(FLOWER_COUNT);
-    const seeds = new Float32Array(FLOWER_COUNT);
-    const types = new Float32Array(FLOWER_COUNT); // 0 = flower, 1 = leaf
-    const scatterDirs = new Float32Array(FLOWER_COUNT * 3);
+    // Flowers, leaves and ferns share the same point cloud.
+    const PLANT_COUNT = 13500;
+    const positions = new Float32Array(PLANT_COUNT * 3);
+    const colors = new Float32Array(PLANT_COUNT * 3);
+    const sizes = new Float32Array(PLANT_COUNT);
+    const seeds = new Float32Array(PLANT_COUNT);
+    const types = new Float32Array(PLANT_COUNT); // 0 = flower, 1 = leaf, 2 = fern
+    const scatterDirs = new Float32Array(PLANT_COUNT * 3);
 
     const palette = [
       new THREE.Color('#f5efe2'), // warm cream
@@ -203,40 +203,49 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     const tmpSide = new THREE.Vector3();
     const upVec = new THREE.Vector3(0, 1, 0);
 
-    for (let i = 0; i < FLOWER_COUNT; i++) {
+    for (let i = 0; i < PLANT_COUNT; i++) {
       const u = Math.random();
       valleyPath.getPointAt(u, tmpPt);
       valleyPath.getTangentAt(u, tmpTan);
       tmpSide.crossVectors(tmpTan, upVec).normalize();
 
-      // Distribute across valley floor and gently rising banks
+      const plantRoll = Math.random();
+      const type = plantRoll < 0.67 ? 0 : plantRoll < 0.82 ? 1 : 2;
       const sideSign = Math.random() < 0.5 ? -1 : 1;
-      const latDist = (1.6 + Math.pow(Math.random(), 1.25) * 26.0) * sideSign;
+      const bed = u * 36 + (sideSign > 0 ? 0.5 : 0);
+      const bedCenter = 6.5 + 3.0 * Math.sin(bed * Math.PI * 2);
+      // Mix planted drifts along the banks with scattered plants farther out.
+      const bankDistance = Math.random() < 0.58
+        ? bedCenter + (Math.random() - 0.5) * 4.0
+        : 1.6 + Math.pow(Math.random(), 1.25) * 26.0;
+      const latDist = bankDistance * sideSign;
       const bankHeight = Math.pow(Math.abs(latDist) * 0.14, 1.55) * 0.85;
       const microUndulation = Math.sin(tmpPt.x * 0.18 + latDist * 0.25) * 0.65;
       const yBase = tmpPt.y - 2.6 + bankHeight + microUndulation + (Math.random() - 0.5) * 0.7;
 
       const px = tmpPt.x + tmpSide.x * latDist + (Math.random() - 0.5) * 1.4;
-      const py = yBase;
+      const py = yBase - (type === 0 ? 0 : 0.25);
       const pz = tmpPt.z + tmpSide.z * latDist + (Math.random() - 0.5) * 1.4;
 
       positions[i * 3] = px;
       positions[i * 3 + 1] = py;
       positions[i * 3 + 2] = pz;
 
-      const isLeaf = Math.random() < 0.36 ? 1.0 : 0.0;
-      types[i] = isLeaf;
+      types[i] = type;
       seeds[i] = Math.random();
 
-      const col = isLeaf
-        ? leafPalette[Math.floor(Math.random() * leafPalette.length)]
-        : palette[Math.floor(Math.random() * palette.length)];
+      const plantPalette = type === 0 ? palette : leafPalette;
+      const colorIndex = type === 0 && Math.random() < 0.78
+        ? Math.floor(bed) % palette.length
+        : Math.floor(Math.random() * plantPalette.length);
+      const col = plantPalette[colorIndex];
 
       colors[i * 3] = col.r;
       colors[i * 3 + 1] = col.g;
       colors[i * 3 + 2] = col.b;
 
-      sizes[i] = isLeaf ? 0.55 + Math.random() * 0.85 : 0.48 + Math.random() * 1.05;
+      const size = Math.random();
+      sizes[i] = type === 0 ? 0.48 + size * 1.05 : type === 1 ? 0.7 + size * 0.7 : 1.1 + size * 0.55;
 
       // Outward radial dispersion direction for hover transition
       const ang = Math.random() * Math.PI * 2;
@@ -358,7 +367,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
             float core = smoothstep(0.28, 0.0, r);
             alpha = max(petalMask * 0.78, core);
             col = mix(vColor, vec3(0.98, 0.95, 0.86), core * 0.75 + vGlow * 0.6);
-          } else {
+          } else if (vType < 1.5) {
             // Botanical leaf sprite
             float rot = vSeed * 6.2831;
             float cs = cos(rot);
@@ -367,6 +376,21 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
             float leafDist = abs(luv.x) * 1.9 + abs(luv.y) * 0.85;
             alpha = smoothstep(0.95, 0.25, leafDist) * 0.62;
             col = mix(vColor, vec3(0.65, 0.92, 0.82), vGlow * 0.5);
+          } else {
+            // Tapered frond with staggered leaflets on either side of the stem.
+            float tilt = (vSeed - 0.5) * 1.4;
+            vec2 frond = vec2(uv.x * cos(tilt) - uv.y * sin(tilt),
+                              uv.x * sin(tilt) + uv.y * cos(tilt));
+            float height = clamp((0.9 - frond.y) / 1.8, 0.0, 1.0);
+            float bend = (vSeed - 0.5) * height * height * 0.65;
+            float across = abs(frond.x - bend);
+            float width = 0.58 * sin(height * 3.14159) * (1.0 - 0.45 * height);
+            float ribs = abs(fract(height * 6.0 - across * 1.25) - 0.5);
+            float leaflets = (1.0 - smoothstep(0.10, 0.26, ribs))
+              * (1.0 - smoothstep(width - 0.08, width + 0.035, across));
+            float stem = 1.0 - smoothstep(0.02, 0.08, across);
+            float tips = smoothstep(0.0, 0.1, height) * (1.0 - smoothstep(0.92, 1.0, height));
+            alpha = max(leaflets, stem * 0.65) * tips * 0.64;
           }
 
           alpha *= vFade * (0.72 + vGlow * 0.65);
