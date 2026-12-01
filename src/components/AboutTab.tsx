@@ -176,7 +176,10 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
     const valleyPath = new THREE.CatmullRomCurve3(pathPoints, true, 'catmullrom', 0.5);
 
     // Flowers, leaves and ferns share the same point cloud.
-    const PLANT_COUNT = 13500;
+    const FLOWER_COUNT = 12482;
+    const LEAF_COUNT = 2025;
+    const FERN_COUNT = 2430;
+    const PLANT_COUNT = FLOWER_COUNT + LEAF_COUNT + FERN_COUNT;
     const positions = new Float32Array(PLANT_COUNT * 3);
     const colors = new Float32Array(PLANT_COUNT * 3);
     const sizes = new Float32Array(PLANT_COUNT);
@@ -209,14 +212,14 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       valleyPath.getTangentAt(u, tmpTan);
       tmpSide.crossVectors(tmpTan, upVec).normalize();
 
-      const plantRoll = Math.random();
-      const type = plantRoll < 0.67 ? 0 : plantRoll < 0.82 ? 1 : 2;
+      const type = i < FLOWER_COUNT ? 0 : i < FLOWER_COUNT + LEAF_COUNT ? 1 : 2;
       const sideSign = Math.random() < 0.5 ? -1 : 1;
       const bed = u * 36 + (sideSign > 0 ? 0.5 : 0);
       const bedCenter = 6.5 + 3.0 * Math.sin(bed * Math.PI * 2);
       // Mix planted drifts along the banks with scattered plants farther out.
+      const bedWidth = type === 0 ? 4 / 1.1 : 4;
       const bankDistance = Math.random() < 0.58
-        ? bedCenter + (Math.random() - 0.5) * 4.0
+        ? bedCenter + (Math.random() - 0.5) * bedWidth
         : 1.6 + Math.pow(Math.random(), 1.25) * 26.0;
       const latDist = bankDistance * sideSign;
       const bankHeight = Math.pow(Math.abs(latDist) * 0.14, 1.55) * 0.85;
@@ -248,7 +251,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       colors[i * 3 + 2] = col.b;
 
       const size = Math.random();
-      sizes[i] = type === 0 ? 0.48 + size * 1.05 : type === 1 ? 0.7 + size * 0.7 : 1.1 + size * 0.55;
+      sizes[i] = type === 0 ? (0.48 + size * 1.05) * 1.25 : type === 1 ? 0.7 + size * 0.7 : 1.1 + size * 0.55;
 
       // Outward radial dispersion direction for hover transition
       const ang = Math.random() * Math.PI * 2;
@@ -463,7 +466,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
         phase: 0,
         start: 0,
         end: 0,
-        next: 1.5 + index * 3 + Math.random() * 2,
+        next: (1.5 + index * 3 + Math.random() * 2) / 1.75,
       };
     });
 
@@ -686,7 +689,9 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
           butterfly.phase = Math.random() * Math.PI * 2;
           butterfly.start = elapsed;
           butterfly.end = elapsed + 4 + Math.random() * 3;
-          butterfly.next = butterfly.end + 3 + Math.random() * 6;
+          // Flights average 5.5 seconds. Shorten the gap to raise the start rate by 75%.
+          const averageGap = (5.5 + 6) / 1.75 - 5.5;
+          butterfly.next = butterfly.end + averageGap + (Math.random() - 0.5) * 1.2;
         }
 
         const {sprite} = butterfly;
