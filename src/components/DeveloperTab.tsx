@@ -6,8 +6,8 @@ import devesh from '../assets/developer-vectors/Devesh.png';
 import rajnish from '../assets/developer-vectors/Rajnish.png';
 
 const SLIDES = [
-  {src: aadil, name: 'Aadil', bg: '#F4845F'},
-  {src: devesh, name: 'Devesh', bg: '#6BBF7A', centerScale: 1},
+  {src: aadil, name: 'Aadil', bg: '#F4845F', centerScale: 1.24},
+  {src: devesh, name: 'Devesh', bg: '#6BBF7A', centerScale: 1.22, centerDrop: 10},
   {src: rajnish, name: 'Rajnish', bg: '#E882B4'},
 ];
 
@@ -65,7 +65,8 @@ export default function DeveloperTab() {
     };
 
     if (idx === activeIndex) {
-      const scale = SLIDES[idx].centerScale ?? (isMobile ? 1.25 : 1.68);
+      const {centerScale, centerDrop = 0} = SLIDES[idx];
+      const scale = centerScale ?? (isMobile ? 1.25 : 1.68);
       return {
         ...base,
         transform: `translateX(-50%) scale(${scale})`,
@@ -74,7 +75,7 @@ export default function DeveloperTab() {
         zIndex: 20,
         left: '50%',
         height: isMobile ? '60%' : '92%',
-        bottom: isMobile ? '22%' : 0,
+        bottom: isMobile ? `${22 - centerDrop / 2}%` : `${-centerDrop}%`,
       };
     }
 
