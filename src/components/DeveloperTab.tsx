@@ -7,7 +7,7 @@ import rajnish from '../assets/developer-vectors/Rajnish.png';
 
 const SLIDES = [
   {src: aadil, name: 'Aadil', bg: '#F4845F'},
-  {src: devesh, name: 'Devesh', bg: '#6BBF7A'},
+  {src: devesh, name: 'Devesh', bg: '#6BBF7A', centerScale: 1},
   {src: rajnish, name: 'Rajnish', bg: '#E882B4'},
 ];
 
@@ -65,9 +65,10 @@ export default function DeveloperTab() {
     };
 
     if (idx === activeIndex) {
+      const scale = SLIDES[idx].centerScale ?? (isMobile ? 1.25 : 1.68);
       return {
         ...base,
-        transform: `translateX(-50%) scale(${isMobile ? 1.25 : 1.68})`,
+        transform: `translateX(-50%) scale(${scale})`,
         filter: 'blur(0px)',
         opacity: 1,
         zIndex: 20,
