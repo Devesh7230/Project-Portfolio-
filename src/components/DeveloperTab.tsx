@@ -7,7 +7,21 @@ import rajnish from '../assets/developer-vectors/Rajnish.png';
 
 const SLIDES = [
   {src: aadil, name: 'Aadil', bg: '#F4845F', centerScale: 1.24},
-  {src: devesh, name: 'Devesh', bg: '#6BBF7A', centerScale: 1.22, centerDrop: 10},
+  {
+    src: devesh,
+    name: 'Devesh',
+    bg: '#2563B8',
+    centerScale: 1.22,
+    centerDrop: 10,
+    profile: {
+      title: 'AI & BACKEND DEVELOPER',
+      paragraphs: [
+        'I build intelligent products and powerful backend systems.',
+        'From AI-powered applications to scalable APIs, I turn ideas into real-world software.',
+        "Passionate about building, experimenting, and creating what's next.",
+      ],
+    },
+  },
   {src: rajnish, name: 'Rajnish', bg: '#E882B4'},
 ];
 
@@ -54,6 +68,7 @@ export default function DeveloperTab() {
     }, 650);
   };
 
+  const activeSlide = SLIDES[activeIndex];
   const left = (activeIndex + SLIDES.length - 1) % SLIDES.length;
 
   const getRoleStyle = (idx: number): React.CSSProperties => {
@@ -96,7 +111,7 @@ export default function DeveloperTab() {
     <div
       className="relative w-full overflow-hidden"
       style={{
-        backgroundColor: SLIDES[activeIndex].bg,
+        backgroundColor: activeSlide.bg,
         transition: 'background-color 650ms cubic-bezier(0.4,0,0.2,1)',
         fontFamily: "'Inter', sans-serif",
       }}
@@ -114,14 +129,14 @@ export default function DeveloperTab() {
           }}
         />
 
-        {/* 2. Giant ghost text "3D SHAPE" */}
+        {/* Large title behind the active portrait */}
         <div
           className="absolute inset-x-0 flex items-center justify-center pointer-events-none select-none"
           style={{
             zIndex: 2,
             top: '18%',
             fontFamily: "'Anton', sans-serif",
-            fontSize: 'clamp(90px, 28vw, 380px)',
+            fontSize: activeSlide.profile ? 'min(22vw, 380px)' : 'clamp(90px, 28vw, 380px)',
             fontWeight: 900,
             color: '#ffffff',
             opacity: 1,
@@ -131,7 +146,7 @@ export default function DeveloperTab() {
             whiteSpace: 'nowrap',
           }}
         >
-          3D SHAPE
+          {activeSlide.profile ? activeSlide.name.toUpperCase() : '3D SHAPE'}
         </div>
 
         {/* 4. Carousel */}
@@ -155,10 +170,9 @@ export default function DeveloperTab() {
 
         {/* 5. Bottom-left text + nav buttons */}
         <div
-          className="absolute bottom-6 left-4 sm:bottom-20 sm:left-24"
+          className="absolute bottom-6 left-4 max-w-[calc(100%-2rem)] sm:bottom-20 sm:left-24 sm:max-w-[320px]"
           style={{
             zIndex: 60,
-            maxWidth: '320px',
           }}
         >
           <p
@@ -168,18 +182,26 @@ export default function DeveloperTab() {
               letterSpacing: '0.02em',
             }}
           >
-            TOONHUB FIGURINES
+            {activeSlide.profile?.title ?? 'TOONHUB FIGURINES'}
           </p>
-          <p
-            className="hidden sm:block text-xs sm:text-sm text-white mb-4 sm:mb-5"
-            style={{
-              opacity: 0.85,
-              lineHeight: 1.6,
-            }}
-          >
-            The artwork is stunning, shipped fully prepared. The finish is a vision, the 3D craft is flawless. Many
-            thanks! Wishing you the win. Order now.
-          </p>
+          {activeSlide.profile ? (
+            <div className="mb-4 space-y-2 text-xs leading-relaxed text-white sm:mb-5 sm:text-sm">
+              {activeSlide.profile.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          ) : (
+            <p
+              className="hidden sm:block text-xs sm:text-sm text-white mb-4 sm:mb-5"
+              style={{
+                opacity: 0.85,
+                lineHeight: 1.6,
+              }}
+            >
+              The artwork is stunning, shipped fully prepared. The finish is a vision, the 3D craft is flawless. Many
+              thanks! Wishing you the win. Order now.
+            </p>
+          )}
           <div className="flex items-center gap-4">
             <button
               type="button"
