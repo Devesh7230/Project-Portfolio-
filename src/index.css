@@ -72,70 +72,12 @@ body {
   margin-left: 15vw;
 }
 
-.vante-root #cap {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 15em;
-  text-align: center;
-  font-size: clamp(9px, .74vw, 13px);
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: .03em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-
 .vante-root #gl {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-}
-
-.vante-root .top {
-  position: absolute;
-  left: 32px;
-  right: 32px;
-  top: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  pointer-events: none;
-}
-
-.vante-root .acts {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  pointer-events: auto;
-}
-
-.vante-root #pager {
-  display: flex;
-  margin: -26px 0 0 28px;
-  pointer-events: auto;
-}
-
-.vante-root #pager span {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 50px;
-  border: 1px solid var(--line);
-  border-top: 0;
-  margin-left: -1px;
-  font: 400 11px 'IBM Plex Mono', monospace;
-  color: var(--mid);
-  cursor: pointer;
-  transition: color .2s, border-color .2s;
-}
-
-.vante-root #pager span:hover {
-  color: var(--ink);
 }
 
 .vante-root #glow {
@@ -168,70 +110,6 @@ body {
   background: var(--bg);
   padding: 0 .3em;
   line-height: 1.2;
-}
-
-.vante-root .logo {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: .09em;
-}
-
-.vante-root .logo svg {
-  width: 22px;
-  height: 18px;
-  fill: var(--ink);
-}
-
-.vante-root .acts a {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 32px;
-  padding: 0 15px;
-  border: 1px solid rgba(244, 241, 234, .55);
-  border-radius: 99px;
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: .06em;
-  transition: background .2s, color .2s;
-}
-
-.vante-root .acts a:hover {
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.vante-root .acts a i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.vante-root .acts a b {
-  display: block;
-  width: 13px;
-  height: 7px;
-  border-top: 1px solid currentColor;
-  border-bottom: 1px solid currentColor;
-}
-
-.vante-root #hint {
-  position: absolute;
-  left: 50%;
-  top: 72px;
-  transform: translateX(-50%);
-  font: 400 11.5px 'IBM Plex Mono', monospace;
-  letter-spacing: .06em;
-  color: var(--ink);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
 }
 
 .vante-root .bot {
@@ -308,11 +186,6 @@ body {
 }
 
 @media (max-width: 760px) {
-  .vante-root .top {
-    left: 18px;
-    right: 18px;
-    top: 18px;
-  }
   .vante-root .bot {
     left: 18px;
     right: 18px;
@@ -320,10 +193,6 @@ body {
     grid-template-columns: 1fr auto;
   }
   .vante-root .bot .mid {
-    display: none;
-  }
-  .vante-root #hint,
-  .vante-root #pager {
     display: none;
   }
   .vante-root .bot p {
@@ -400,63 +269,6 @@ body {
   pointer-events: auto;
 }
 
-.fernhollow-root header {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: calc(24 * var(--u)) calc(44 * var(--u)) 0;
-}
-
-.fernhollow-root .logo {
-  font-size: calc(26 * var(--u));
-  font-weight: 500;
-  letter-spacing: -.02em;
-  color: inherit;
-  text-decoration: none;
-}
-
-.fernhollow-root nav {
-  display: flex;
-  align-items: center;
-  gap: calc(44 * var(--u));
-  font-size: calc(14.5 * var(--u));
-  font-weight: 500;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-}
-
-.fernhollow-root nav a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.fernhollow-root nav a:not(.pill) {
-  transition: opacity .2s;
-}
-
-.fernhollow-root nav a:not(.pill):hover {
-  opacity: .6;
-}
-
-.fernhollow-root .pill {
-  display: inline-flex;
-  align-items: center;
-  height: calc(46 * var(--u));
-  padding: 0 calc(26 * var(--u));
-  border-radius: 99px;
-  background: var(--cream);
-  color: #151510;
-  transition: transform .25s;
-}
-
-.fernhollow-root .pill:hover {
-  transform: translateY(-1px);
-}
-
 .fernhollow-root .hero {
   position: absolute;
   left: 0;
@@ -509,58 +321,6 @@ body {
   stroke-linejoin: round;
 }
 
-.fernhollow-root .corner {
-  position: absolute;
-  right: calc(44 * var(--u));
-  bottom: calc(44 * var(--u));
-  display: flex;
-  align-items: center;
-  gap: calc(18 * var(--u));
-  font-size: calc(12.5 * var(--u));
-  font-weight: 500;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-}
-
-.fernhollow-root .corner i {
-  width: 1px;
-  height: calc(26 * var(--u));
-  background: rgba(245, 239, 226, .45);
-}
-
-.fernhollow-root .sound {
-  display: grid;
-  place-items: center;
-  width: calc(28 * var(--u));
-  height: calc(28 * var(--u));
-  background: none;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-}
-
-.fernhollow-root .sound svg {
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.fernhollow-root .sound .w {
-  transition: opacity .3s;
-}
-
-.fernhollow-root .sound[aria-pressed="false"] .w {
-  opacity: 0;
-}
-
-.fernhollow-root .sound[aria-pressed="true"] .x {
-  opacity: 0;
-}
-
 .fernhollow-root .loader {
   position: fixed;
   inset: 0;
@@ -603,17 +363,6 @@ body {
   .fernhollow-root {
     --u: 1px;
   }
-  .fernhollow-root header {
-    padding: 18px 18px 0;
-  }
-  .fernhollow-root nav a:not(.pill) {
-    display: none;
-  }
-  .fernhollow-root .pill {
-    height: 40px;
-    padding: 0 18px;
-    font-size: 12px;
-  }
   .fernhollow-root .hero {
     left: 20px;
     right: 20px;
@@ -624,13 +373,6 @@ body {
   }
   .fernhollow-root .cap {
     font-size: 17px;
-  }
-  .fernhollow-root .corner {
-    left: 20px;
-    right: 20px;
-    bottom: 30px;
-    justify-content: center;
-    font-size: 11px;
   }
 }
 

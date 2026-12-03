@@ -173,18 +173,6 @@ export default function DeveloperTab() {
           3D SHAPE
         </div>
 
-        {/* 3. Top-left brand label "TOONHUB" */}
-        <div
-          className="absolute top-6 left-4 sm:left-8 text-xs font-semibold uppercase text-white"
-          style={{
-            zIndex: 60,
-            opacity: 0.9,
-            letterSpacing: '0.18em',
-          }}
-        >
-          TOONHUB
-        </div>
-
         {/* 4. Carousel */}
         <div className="absolute inset-0" style={{zIndex: 3}}>
           {IMAGES.map((item, idx) => (

@@ -19,7 +19,7 @@ export default function App() {
       <nav
         role="tablist"
         aria-label="Primary sections"
-        className="fixed top-16 sm:top-4 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-1 p-1 rounded-full border border-[rgba(244,241,234,0.18)] bg-[rgba(10,10,11,0.72)] backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.32)]"
+        className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-1 p-1 rounded-full border border-[rgba(244,241,234,0.18)] bg-[rgba(10,10,11,0.72)] backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.32)]"
         style={{fontFamily: "'Inter Tight', system-ui, sans-serif"}}
       >
         {TABS.map((tab) => {
@@ -43,7 +43,7 @@ export default function App() {
         })}
       </nav>
 
-      {activeTab === 'project' && <ProjectTab onNavigateTab={setActiveTab} />}
+      {activeTab === 'project' && <ProjectTab />}
       {activeTab === 'developer' && <DeveloperTab />}
       {activeTab === 'about' && <AboutTab onNavigateTab={setActiveTab} />}
     </div>

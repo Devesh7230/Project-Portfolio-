@@ -41,22 +41,15 @@ interface CardItem {
   rect: GridRect | null;
 }
 
-interface ProjectTabProps {
-  onNavigateTab: (tab: 'project' | 'developer' | 'about') => void;
-}
-
-export default function ProjectTab({onNavigateTab}: ProjectTabProps) {
+export default function ProjectTab() {
   const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const l1Ref = useRef<HTMLDivElement>(null);
   const l2Ref = useRef<HTMLDivElement>(null);
-  const capRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const crossRef = useRef<HTMLDivElement>(null);
   const ruleRef = useRef<HTMLDivElement>(null);
-  const hintRef = useRef<HTMLDivElement>(null);
-  const pagerRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -303,13 +296,8 @@ void main(){
       const run = mix(-50, 76, span(pp, 0, 0.58));
       if (l1Ref.current) l1Ref.current.style.transform = `translate3d(${run}vw,${rise * 34}vh,0)`;
       if (l2Ref.current) l2Ref.current.style.transform = `translate3d(${-run}vw,${rise * 34}vh,0)`;
-      const capA = 1 - span(pp, 0.52, 0.57);
-      if (capRef.current) {
-        capRef.current.style.opacity = String(capA);
-        capRef.current.style.transform = `translate(-50%,calc(-50% + ${rise * 34}vh))`;
-      }
       const intro = 1 - span(pp, 0, 0.05);
-      for (const el of [hintRef.current, pagerRef.current, crossRef.current, glowRef.current]) {
+      for (const el of [crossRef.current, glowRef.current]) {
         if (el) el.style.opacity = String(intro);
       }
       if (ruleRef.current) {
@@ -413,56 +401,12 @@ void main(){
               <span>MOTION</span>
             </div>
           </h1>
-          <div id="cap" ref={capRef}>
-            Exploring ideas through daily design practice.
-          </div>
           <div id="glow" ref={glowRef} />
           <div id="cross" ref={crossRef}>
             <i>+</i>
           </div>
           <div id="rule" ref={ruleRef} />
           <canvas id="gl" ref={canvasRef} />
-          <div id="hint" ref={hintRef}>
-            START A PROJECT &nbsp;→
-          </div>
-          <header className="top">
-            <div className="logo">
-              <svg viewBox="0 0 22 18">
-                <path d="M11 0l11 18h-6.200L11 9.600 6.200 18H0z" />
-              </svg>
-              VANTE
-            </div>
-            <div id="pager" ref={pagerRef}>
-              <span onClick={() => scrollToProgress(0)} role="button" tabIndex={0} aria-label="Scroll to start">
-                ←
-              </span>
-              <span onClick={() => scrollToProgress(0.32)} role="button" tabIndex={0} aria-label="Scroll to ribbon">
-                →
-              </span>
-            </div>
-            <nav className="acts">
-              <a
-                href="#about"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateTab('about');
-                }}
-              >
-                <i />
-                LET&apos;S TALK
-              </a>
-              <a
-                href="#developer"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateTab('developer');
-                }}
-              >
-                MENU
-                <b />
-              </a>
-            </nav>
-          </header>
           <footer className="bot">
             <p>Concepts, explorations and interface experiments shared openly as part of our creative process.</p>
             <div className="mid">

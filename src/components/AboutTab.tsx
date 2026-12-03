@@ -65,85 +65,8 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [uiOn, setUiOn] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
 
   const hoverTargetRef = useRef(0);
-  const audioRef = useRef<{
-    ctx: AudioContext | null;
-    master: GainNode | null;
-    filter: BiquadFilterNode | null;
-    isInitialized: boolean;
-    muted: boolean;
-  }>({
-    ctx: null,
-    master: null,
-    filter: null,
-    isInitialized: false,
-    muted: true,
-  });
-
-  const initAudio = () => {
-    const store = audioRef.current;
-    if (store.isInitialized) return store;
-    try {
-      const AudioCtx = window.AudioContext || (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
-      const ctx = new AudioCtx();
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 2200;
-      filter.Q.value = 0.7;
-
-      const master = ctx.createGain();
-      master.gain.value = 0.0001;
-
-      filter.connect(master);
-      master.connect(ctx.destination);
-
-      // Warm night-valley harmonic pad
-      const freqs = [110, 164.81, 220, 246.94, 329.63];
-      freqs.forEach((f, idx) => {
-        const osc = ctx.createOscillator();
-        const oscGain = ctx.createGain();
-        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-        osc.frequency.value = f;
-        oscGain.gain.value = idx === 0 ? 0.14 : 0.055;
-
-        const lfo = ctx.createOscillator();
-        const lfoGain = ctx.createGain();
-        lfo.frequency.value = 0.08 + idx * 0.03;
-        lfoGain.gain.value = 0.02;
-        lfo.connect(lfoGain);
-        lfoGain.connect(oscGain.gain);
-        lfo.start();
-
-        osc.connect(oscGain);
-        oscGain.connect(filter);
-        osc.start();
-      });
-
-      store.ctx = ctx;
-      store.master = master;
-      store.filter = filter;
-      store.isInitialized = true;
-    } catch {
-      // Ignore Web Audio errors in restricted contexts
-    }
-    return store;
-  };
-
-  const toggleSound = () => {
-    const store = initAudio();
-    if (!store.isInitialized || !store.ctx || !store.master) return;
-    if (store.ctx.state === 'suspended') {
-      store.ctx.resume().catch(() => {});
-    }
-    const nextMuted = !store.muted;
-    store.muted = nextMuted;
-    const now = store.ctx.currentTime;
-    store.master.gain.cancelScheduledValues(now);
-    store.master.gain.setTargetAtTime(nextMuted ? 0.0001 : 0.22, now, 0.25);
-    setIsMuted(nextMuted);
-  };
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -751,7 +674,7 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       const dt = Math.min(0.05, clock.getDelta());
       const elapsed = clock.elapsedTime;
 
-      // Smooth hover dispersion + audio filter muffling
+      // Smooth hover dispersion
       const hTarget = hoverTargetRef.current;
       hoverProgress += (hTarget - hoverProgress) * 0.055;
       flowerUniforms.uHover.value = hoverProgress;
@@ -759,12 +682,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       sandCycle.value = (elapsed % sandCycleSeconds) / sandCycleSeconds;
       riverHover.value = hoverProgress;
       river.visible = hoverProgress < 0.72;
-
-      const store = audioRef.current;
-      if (store.isInitialized && store.filter && store.ctx) {
-        const targetCutoff = hTarget > 0.5 ? 320 : 2200;
-        store.filter.frequency.setTargetAtTime(targetCutoff, store.ctx.currentTime, 0.18);
-      }
 
       // Idle drift + virtual scroll eased to a stop during hover
       const flightMix = 1 - hoverProgress;
@@ -849,12 +766,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
 
-      if (audioRef.current.ctx) {
-        audioRef.current.ctx.close().catch(() => {});
-        audioRef.current.ctx = null;
-        audioRef.current.isInitialized = false;
-      }
-
       flowerGeo.dispose();
       flowerMat.dispose();
       riverGeometry.dispose();
@@ -882,57 +793,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
       </div>
 
       <div className={`ui ${uiOn ? 'on' : ''}`} id="ui">
-        <header>
-          <a
-            className="logo"
-            href="#fernhollow"
-            aria-label="Fernhollow"
-            onClick={(e) => {
-              e.preventDefault();
-            }}
-          >
-            Fernhollow
-          </a>
-          <nav aria-label="Main">
-            <a
-              href="#work"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigateTab('project');
-              }}
-            >
-              Work
-            </a>
-            <a
-              href="#about"
-              onClick={(e) => {
-                e.preventDefault();
-              }}
-            >
-              About
-            </a>
-            <a
-              href="#journal"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigateTab('developer');
-              }}
-            >
-              Journal
-            </a>
-            <a
-              className="pill"
-              href="#contact"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigateTab('project');
-              }}
-            >
-              Let’s talk
-            </a>
-          </nav>
-        </header>
-
         <section className="hero">
           <h1>Grown, not built.</h1>
           <p className="cap">
@@ -961,25 +821,6 @@ export default function AboutTab({onNavigateTab}: AboutTabProps) {
             </svg>
           </a>
         </section>
-
-        <div className="corner">
-          <span>Scroll to wander</span>
-          <i />
-          <button
-            type="button"
-            className="sound"
-            id="sound"
-            aria-pressed={!isMuted}
-            aria-label="Ambient sound"
-            onClick={toggleSound}
-          >
-            <svg viewBox="0 0 24 24">
-              <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z" />
-              <path className="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
-              <path className="x" d="m16 10 4 4m0-4-4 4" />
-            </svg>
-          </button>
-        </div>
       </div>
 
       <div className={`loader ${loaded ? 'gone' : ''}`} id="loader">
