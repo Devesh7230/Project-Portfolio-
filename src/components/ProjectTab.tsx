@@ -382,13 +382,6 @@ void main(){
     };
   }, []);
 
-  const scrollToProgress = (fraction: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const maxScroll = Math.max(0, track.offsetHeight - window.innerHeight);
-    window.scrollTo({top: maxScroll * fraction, behavior: 'smooth'});
-  };
-
   return (
     <div className="vante-root">
       <div id="track" ref={trackRef}>
@@ -407,15 +400,6 @@ void main(){
           </div>
           <div id="rule" ref={ruleRef} />
           <canvas id="gl" ref={canvasRef} />
-          <footer className="bot">
-            <p>Concepts, explorations and interface experiments shared openly as part of our creative process.</p>
-            <div className="mid">
-              VISUALS<s>/</s>FILM<s>/</s>MUSIC<s>/</s>EXPERIMENTS
-            </div>
-            <div className="r" onClick={() => scrollToProgress(0.95)} style={{pointerEvents: 'auto', cursor: 'pointer'}}>
-              VIEW SHOWREEL
-            </div>
-          </footer>
           <div id="name" ref={nameRef} />
         </main>
       </div>
