@@ -16,10 +16,11 @@ const SLIDES = [
     profile: {
       title: 'AI & BACKEND DEVELOPER',
       paragraphs: [
-        'I build intelligent products and powerful backend systems.',
-        'From AI-powered applications to scalable APIs, I turn ideas into real-world software.',
-        "Passionate about building, experimenting, and creating what's next.",
+        'Building intelligent applications and scalable backend systems.',
+        'From AI-powered experiments to real-world SaaS products, I turn ideas into working software.',
+        'Always learning. Always building. Always improving.',
       ],
+      skills: ['Laravel', 'Node.js', 'React', 'TypeScript', 'Python', 'AI / ML'],
     },
   },
   {src: rajnish, name: 'Rajnish', bg: '#E882B4'},
@@ -142,7 +143,7 @@ export default function DeveloperTab() {
             opacity: 1,
             lineHeight: 1,
             textTransform: 'uppercase',
-            letterSpacing: '-0.02em',
+            letterSpacing: activeSlide.profile ? '0.055em' : '-0.02em',
             whiteSpace: 'nowrap',
           }}
         >
@@ -170,7 +171,7 @@ export default function DeveloperTab() {
 
         {/* 5. Bottom-left text + nav buttons */}
         <div
-          className="absolute bottom-6 left-4 max-w-[calc(100%-2rem)] sm:bottom-20 sm:left-24 sm:max-w-[320px]"
+          className={`absolute left-4 max-w-[calc(100%-2rem)] sm:bottom-20 sm:left-24 sm:max-w-[320px] ${activeSlide.profile ? 'bottom-24' : 'bottom-6'}`}
           style={{
             zIndex: 60,
           }}
@@ -222,8 +223,27 @@ export default function DeveloperTab() {
           </div>
         </div>
 
+        {activeSlide.profile && (
+          <ul
+            aria-label={`${activeSlide.name}'s skills`}
+            className="absolute inset-x-4 bottom-3 z-[60] flex flex-wrap justify-center gap-2 sm:bottom-6"
+          >
+            {activeSlide.profile.skills.map((skill) => (
+              <li
+                key={skill}
+                className="rounded-full border border-white/35 bg-white/15 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md sm:px-4 sm:py-2 sm:text-sm"
+              >
+                {skill}
+              </li>
+            ))}
+          </ul>
+        )}
+
         {/* 6. Bottom-right link "DISCOVER IT" */}
-        <div className="absolute bottom-6 right-4 sm:bottom-20 sm:right-10" style={{zIndex: 60}}>
+        <div
+          className={`absolute right-4 sm:bottom-20 sm:right-10 ${activeSlide.profile ? 'bottom-24' : 'bottom-6'}`}
+          style={{zIndex: 60}}
+        >
           <a
             href="#discover"
             onClick={(e) => {
