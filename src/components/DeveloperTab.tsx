@@ -1,27 +1,14 @@
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, ArrowRight} from 'lucide-react';
 
-const IMAGES = [
-  {
-    src: 'https://fifth-gentle-45902158.figma.site/_components/v2/4de492f6d9cf8244ad5293233e5c6f52407d42fc/1.02464a56.png',
-    bg: '#F4845F',
-    panel: '#F79B7F',
-  },
-  {
-    src: 'https://fifth-gentle-45902158.figma.site/_components/v2/4de492f6d9cf8244ad5293233e5c6f52407d42fc/2.b977faab.png',
-    bg: '#6BBF7A',
-    panel: '#85CC92',
-  },
-  {
-    src: 'https://fifth-gentle-45902158.figma.site/_components/v2/4de492f6d9cf8244ad5293233e5c6f52407d42fc/3.4df853b4.png',
-    bg: '#E882B4',
-    panel: '#ED9DC4',
-  },
-  {
-    src: 'https://fifth-gentle-45902158.figma.site/_components/v2/4de492f6d9cf8244ad5293233e5c6f52407d42fc/4.4457fbce.png',
-    bg: '#6EB5FF',
-    panel: '#8DC4FF',
-  },
+import aadil from '../assets/developer-vectors/Aadil.png';
+import devesh from '../assets/developer-vectors/Devesh.png';
+import rajnish from '../assets/developer-vectors/Rajnish.png';
+
+const SLIDES = [
+  {src: aadil, name: 'Aadil', bg: '#F4845F'},
+  {src: devesh, name: 'Devesh', bg: '#6BBF7A'},
+  {src: rajnish, name: 'Rajnish', bg: '#E882B4'},
 ];
 
 const GRAIN_DATA_URI = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E")`;
@@ -38,7 +25,7 @@ export default function DeveloperTab() {
   useEffect(() => {
     window.scrollTo(0, 0);
 
-    for (const item of IMAGES) {
+    for (const item of SLIDES) {
       const img = new Image();
       img.src = item.src;
     }
@@ -59,17 +46,15 @@ export default function DeveloperTab() {
   const navigate = (direction: 'next' | 'prev') => {
     if (isAnimating) return;
     setIsAnimating(true);
-    setActiveIndex((prev) => (direction === 'next' ? (prev + 1) % 4 : (prev + 3) % 4));
+    const step = direction === 'next' ? 1 : -1;
+    setActiveIndex((prev) => (prev + step + SLIDES.length) % SLIDES.length);
     timerRef.current = window.setTimeout(() => {
       setIsAnimating(false);
       timerRef.current = null;
     }, 650);
   };
 
-  const center = activeIndex;
-  const left = (activeIndex + 3) % 4;
-  const right = (activeIndex + 1) % 4;
-  const back = (activeIndex + 2) % 4;
+  const left = (activeIndex + SLIDES.length - 1) % SLIDES.length;
 
   const getRoleStyle = (idx: number): React.CSSProperties => {
     const base: React.CSSProperties = {
@@ -79,7 +64,7 @@ export default function DeveloperTab() {
       willChange: 'transform, filter, opacity',
     };
 
-    if (idx === center) {
+    if (idx === activeIndex) {
       return {
         ...base,
         transform: `translateX(-50%) scale(${isMobile ? 1.25 : 1.68})`,
@@ -92,41 +77,15 @@ export default function DeveloperTab() {
       };
     }
 
-    if (idx === left) {
-      return {
-        ...base,
-        transform: 'translateX(-50%) scale(1)',
-        filter: 'blur(2px)',
-        opacity: 0.85,
-        zIndex: 10,
-        left: isMobile ? '20%' : '30%',
-        height: isMobile ? '16%' : '28%',
-        bottom: isMobile ? '32%' : '12%',
-      };
-    }
-
-    if (idx === right) {
-      return {
-        ...base,
-        transform: 'translateX(-50%) scale(1)',
-        filter: 'blur(2px)',
-        opacity: 0.85,
-        zIndex: 10,
-        left: isMobile ? '80%' : '70%',
-        height: isMobile ? '16%' : '28%',
-        bottom: isMobile ? '32%' : '12%',
-      };
-    }
-
-    // back
+    const sideOffset = isMobile ? 30 : 20;
     return {
       ...base,
       transform: 'translateX(-50%) scale(1)',
-      filter: 'blur(4px)',
-      opacity: 1,
-      zIndex: 5,
-      left: '50%',
-      height: isMobile ? '13%' : '22%',
+      filter: 'blur(2px)',
+      opacity: 0.85,
+      zIndex: 10,
+      left: `${50 + (idx === left ? -sideOffset : sideOffset)}%`,
+      height: isMobile ? '16%' : '28%',
       bottom: isMobile ? '32%' : '12%',
     };
   };
@@ -135,7 +94,7 @@ export default function DeveloperTab() {
     <div
       className="relative w-full overflow-hidden"
       style={{
-        backgroundColor: IMAGES[activeIndex].bg,
+        backgroundColor: SLIDES[activeIndex].bg,
         transition: 'background-color 650ms cubic-bezier(0.4,0,0.2,1)',
         fontFamily: "'Inter', sans-serif",
       }}
@@ -175,13 +134,12 @@ export default function DeveloperTab() {
 
         {/* 4. Carousel */}
         <div className="absolute inset-0" style={{zIndex: 3}}>
-          {IMAGES.map((item, idx) => (
-            <div key={item.src} style={getRoleStyle(idx)}>
+          {SLIDES.map((slide, idx) => (
+            <div key={slide.name} style={getRoleStyle(idx)}>
               <img
-                src={item.src}
-                alt={`TOONHUB figurine ${idx + 1}`}
+                src={slide.src}
+                alt={slide.name}
                 draggable={false}
-                referrerPolicy="no-referrer"
                 style={{
                   width: '100%',
                   height: '100%',
@@ -224,7 +182,7 @@ export default function DeveloperTab() {
             <button
               type="button"
               onClick={() => navigate('prev')}
-              aria-label="Previous figurine"
+              aria-label="Previous developer"
               className="toonhub-nav-btn w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center bg-transparent border-2 border-white text-white cursor-pointer"
             >
               <ArrowLeft size={26} strokeWidth={2.25} />
@@ -232,7 +190,7 @@ export default function DeveloperTab() {
             <button
               type="button"
               onClick={() => navigate('next')}
-              aria-label="Next figurine"
+              aria-label="Next developer"
               className="toonhub-nav-btn w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center bg-transparent border-2 border-white text-white cursor-pointer"
             >
               <ArrowRight size={26} strokeWidth={2.25} />
