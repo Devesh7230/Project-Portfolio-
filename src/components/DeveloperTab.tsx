@@ -6,7 +6,21 @@ import devesh from '../assets/developer-vectors/Devesh.png';
 import rajnish from '../assets/developer-vectors/Rajnish.png';
 
 const SLIDES = [
-  {src: aadil, name: 'Aadil', bg: '#F4845F', centerScale: 1.24},
+  {
+    src: aadil,
+    name: 'Aadil',
+    bg: '#F4845F',
+    centerScale: 1.24,
+    profile: {
+      title: 'FRONTEND DEVELOPER',
+      paragraphs: [
+        'Building modern, responsive, and user-friendly web experiences.',
+        'From creative designs to interactive websites, I turn ideas into seamless digital experiences with clean code and smooth animations.',
+        'Always learning. Always creating. Always improving.',
+      ],
+      skills: ['HTML5', 'CSS3', 'JavaScript', 'React.js', 'Next.js', 'Tailwind CSS', 'WordPress', 'Shopify'],
+    },
+  },
   {
     src: devesh,
     name: 'Devesh',
