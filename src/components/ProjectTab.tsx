@@ -47,6 +47,7 @@ export default function ProjectTab() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const l1Ref = useRef<HTMLDivElement>(null);
   const l2Ref = useRef<HTMLDivElement>(null);
+  const subtitleRef = useRef<HTMLParagraphElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const crossRef = useRef<HTMLDivElement>(null);
   const ruleRef = useRef<HTMLDivElement>(null);
@@ -296,6 +297,11 @@ void main(){
       const run = mix(-50, 76, span(pp, 0, 0.58));
       if (l1Ref.current) l1Ref.current.style.transform = `translate3d(${run}vw,${rise * 34}vh,0)`;
       if (l2Ref.current) l2Ref.current.style.transform = `translate3d(${-run}vw,${rise * 34}vh,0)`;
+      if (subtitleRef.current) {
+        // The opposing 15vw margins shift each line's visual center by 7.5vw.
+        const distanceFromCenter = Math.abs(run - 7.5);
+        subtitleRef.current.style.opacity = String(1 - span(distanceFromCenter, 0, 4));
+      }
       const intro = 1 - span(pp, 0, 0.05);
       for (const el of [crossRef.current, glowRef.current]) {
         if (el) el.style.opacity = String(intro);
@@ -386,14 +392,15 @@ void main(){
     <div className="vante-root">
       <div id="track" ref={trackRef}>
         <main className="stage" id="stage" ref={stageRef}>
-          <h1 aria-label="Craft in motion">
+          <h1 aria-label="Ideas into experiences">
             <div className="hl" id="l1" ref={l1Ref} aria-hidden="true">
-              <span>CRAFT IN</span>
+              <span>IDEAS INTO</span>
             </div>
             <div className="hl" id="l2" ref={l2Ref} aria-hidden="true">
-              <span>MOTION</span>
+              <span>EXPERIENCES</span>
             </div>
           </h1>
+          <p className="project-subtitle" ref={subtitleRef}>Design, Develop, Deliver</p>
           <div id="glow" ref={glowRef} />
           <div id="cross" ref={crossRef}>
             <i>+</i>
