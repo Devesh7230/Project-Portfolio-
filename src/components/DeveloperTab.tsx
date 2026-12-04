@@ -37,7 +37,20 @@ const SLIDES = [
       skills: ['Laravel', 'Node.js', 'React', 'TypeScript', 'Python', 'AI / ML'],
     },
   },
-  {src: rajnish, name: 'Rajnish', bg: '#E882B4'},
+  {
+    src: rajnish,
+    name: 'Rajnish',
+    bg: '#E882B4',
+    profile: {
+      title: 'AI SOFTWARE ENGINEER',
+      paragraphs: [
+        'Designing and developing modern websites, full-stack applications, and scalable backend systems.',
+        'Leveraging AI tools, intelligent automation, and modern technologies to build efficient and innovative software solutions.',
+        'Always learning. Always building. Always innovating.',
+      ],
+      skills: ['PHP', 'Python', 'JavaScript', 'C++', 'TypeScript', 'SQL', 'Laravel', 'Express.js', 'NestJS'],
+    },
+  },
 ];
 
 const GRAIN_DATA_URI = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E")`;
@@ -151,17 +164,17 @@ export default function DeveloperTab() {
             zIndex: 2,
             top: '18%',
             fontFamily: "'Anton', sans-serif",
-            fontSize: activeSlide.profile ? 'min(22vw, 380px)' : 'clamp(90px, 28vw, 380px)',
+            fontSize: 'min(22vw, 380px)',
             fontWeight: 900,
             color: '#ffffff',
             opacity: 1,
             lineHeight: 1,
             textTransform: 'uppercase',
-            letterSpacing: activeSlide.profile ? '0.055em' : '-0.02em',
+            letterSpacing: '0.055em',
             whiteSpace: 'nowrap',
           }}
         >
-          {activeSlide.profile ? activeSlide.name.toUpperCase() : '3D SHAPE'}
+          {activeSlide.name.toUpperCase()}
         </div>
 
         {/* 4. Carousel */}
@@ -185,7 +198,7 @@ export default function DeveloperTab() {
 
         {/* 5. Bottom-left text + nav buttons */}
         <div
-          className={`absolute left-4 max-w-[calc(100%-2rem)] sm:bottom-20 sm:left-24 sm:max-w-[320px] ${activeSlide.profile ? 'bottom-24' : 'bottom-6'}`}
+          className="bottom-28 absolute left-4 max-w-[calc(100%-2rem)] sm:bottom-20 sm:left-24 sm:max-w-[320px]"
           style={{
             zIndex: 60,
           }}
@@ -197,26 +210,13 @@ export default function DeveloperTab() {
               letterSpacing: '0.02em',
             }}
           >
-            {activeSlide.profile?.title ?? 'TOONHUB FIGURINES'}
+            {activeSlide.profile.title}
           </p>
-          {activeSlide.profile ? (
-            <div className="mb-4 space-y-2 text-xs leading-relaxed text-white sm:mb-5 sm:text-sm">
-              {activeSlide.profile.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
-            </div>
-          ) : (
-            <p
-              className="hidden sm:block text-xs sm:text-sm text-white mb-4 sm:mb-5"
-              style={{
-                opacity: 0.85,
-                lineHeight: 1.6,
-              }}
-            >
-              The artwork is stunning, shipped fully prepared. The finish is a vision, the 3D craft is flawless. Many
-              thanks! Wishing you the win. Order now.
-            </p>
-          )}
+          <div className="mb-4 space-y-2 text-xs leading-relaxed text-white sm:mb-5 sm:text-sm">
+            {activeSlide.profile.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
           <div className="flex items-center gap-4">
             <button
               type="button"
@@ -237,25 +237,23 @@ export default function DeveloperTab() {
           </div>
         </div>
 
-        {activeSlide.profile && (
-          <ul
-            aria-label={`${activeSlide.name}'s skills`}
-            className="absolute inset-x-4 bottom-3 z-[60] flex flex-wrap justify-center gap-2 sm:bottom-6"
-          >
-            {activeSlide.profile.skills.map((skill) => (
-              <li
-                key={skill}
-                className="rounded-full border border-white/35 bg-white/15 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur-md sm:px-4 sm:py-2 sm:text-sm"
-              >
-                {skill}
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul
+          aria-label={`${activeSlide.name}'s skills`}
+          className="absolute inset-x-4 bottom-3 z-[60] flex flex-wrap justify-center gap-1.5 sm:bottom-6 sm:gap-2"
+        >
+          {activeSlide.profile.skills.map((skill) => (
+            <li
+              key={skill}
+              className="rounded-full border border-white/35 bg-white/15 px-2.5 py-1 text-xs font-medium text-white shadow-sm backdrop-blur-md sm:px-4 sm:py-2 sm:text-sm"
+            >
+              {skill}
+            </li>
+          ))}
+        </ul>
 
         {/* 6. Bottom-right link "DISCOVER IT" */}
         <div
-          className={`absolute right-4 sm:bottom-20 sm:right-10 ${activeSlide.profile ? 'bottom-24' : 'bottom-6'}`}
+          className="bottom-28 absolute right-4 sm:bottom-20 sm:right-10"
           style={{zIndex: 60}}
         >
           <a
